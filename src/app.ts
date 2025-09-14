@@ -11,11 +11,15 @@ import { logger } from "./utils/logger";
 import authRoutes from "./routes/auth.routes";
 import { errorHandler } from "./middleware/error.middleware";
 
+import adminRoutes from "./routes/admin.routes";
+import formRoutes from "./routes/form.routes";
+import responseRoutes from "./routes/response.routes";
+
 dotenv.config();
 
 const app = express();
 
-// structured logger (pino)
+// structured logger
 app.use(pinoHttp({ logger }));
 
 // http headers
@@ -26,7 +30,7 @@ app.use(
   cors({
     origin: process.env.CORS_ORIGIN ?? "*",
     credentials: true,
-  }),
+  })
 );
 
 // Prevent HTTP Parameter Pollution
@@ -36,7 +40,7 @@ app.use(hpp());
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true }));
 
-// morgan for access logs (human friendly)
+// morgan for access logs
 if (process.env.NODE_ENV !== "production") {
   app.use(morgan("dev"));
 }
@@ -50,7 +54,6 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
-// express-session (Note: default MemoryStore is not for prod)
 app.use(
   session({
     secret: process.env.SESSION_SECRET || "changeme",
@@ -61,16 +64,16 @@ app.use(
       secure: process.env.NODE_ENV === "production",
       maxAge: 1000 * 60 * 60, // 1 hour
     },
-  }),
+  })
 );
 
 // routes
-app.use("/api/auth", authRoutes);
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/admin", adminRoutes);
+app.use("/api/v1/forms", formRoutes);
+app.use("/api/v1/responses", responseRoutes);
 
-// health-check
-app.get("/health", (_, res) => res.json({ ok: true }));
-
-// error handler (last)
+// error handler
 app.use(errorHandler);
 
 export default app;

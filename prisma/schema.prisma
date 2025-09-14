@@ -109,7 +109,8 @@ model Response {
 
   notifications Notification[]
 
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
 }
 
 model AuditLog {
