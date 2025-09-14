@@ -1,0 +1,17 @@
+### Login dengan username
+POST http://localhost:5000/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "superadmin",
+  "password": "admin123"
+}
+
+### Login dengan email
+POST http://localhost:5000/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "admin@upi.edu",
+  "password": "admin123"
+}

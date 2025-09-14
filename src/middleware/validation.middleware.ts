@@ -1,4 +1,4 @@
-import { ZodType, ZodObject, ZodRawShape } from "zod";
+import { ZodType, ZodObject, ZodRawShape, ZodError } from "zod";
 import { Request, Response, NextFunction } from "express";
 
 /**
@@ -19,7 +19,10 @@ export const validate =
       req.body = result;
 
       next();
-    } catch (err: any) {
-      return res.status(400).json({ error: err.errors ?? err.message });
+    } catch (err: unknown) {
+      if (err instanceof ZodError) {
+        return res.status(400).json({ errors: err.issues });
+      }
+      return res.status(400).json({ message: (err as Error).message });
     }
   };
