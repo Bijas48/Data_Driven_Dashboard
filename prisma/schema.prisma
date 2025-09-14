@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FieldType {
+  TEXT
+  NUMBER
+  SELECT
+  DATE
+}
+
+enum Role {
+  OPERATOR
+  SUPER_ADMIN
+}
+
+enum ProgramStudi {
+  PGSD
+  PGPAUD
+  PSTI
+  SISTEL
+  MKB
+}
+
+enum StatusReview {
+  SUBMITTED
+  REVIEW
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id       Int          @id @default(autoincrement())
+  email    String       @unique
+  username String       @unique
+  password String
+  role     Role         @default(OPERATOR)
+  prodi    ProgramStudi
+
+  responses    Response[]     @relation("SubmittedResponses")
+  reviews      Response[]     @relation("ReviewedResponses")
+  AuditLog     AuditLog[]
+  Notification Notification[]
+
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+}
+
+model Form {
+  id        Int      @id @default(autoincrement())
+  title     String
+  createdAt DateTime @default(now())
+  isActive  Boolean  @default(true)
+
+  fields    Field[]
+  responses Response[]
+  targets   Target[]
+}
+
+model Field {
+  id       Int       @id @default(autoincrement())
+  formId   Int
+  form     Form      @relation(fields: [formId], references: [id])
+  label    String
+  type     FieldType
+  options  Json?
+  required Boolean   @default(false)
+}
+
+model Target {
+  id     Int  @id @default(autoincrement())
+  formId Int
+  form   Form @relation(fields: [formId], references: [id])
+
+  valueNumber Float?
+  valueString String?
+  satuan      String?
+
+  createdAt DateTime @default(now())
+}
+
+model Response {
+  id     Int  @id @default(autoincrement())
+  formId Int
+  form   Form @relation(fields: [formId], references: [id])
+
+  submittedById Int
+  submittedBy   User         @relation("SubmittedResponses", fields: [submittedById], references: [id])
+  prodi         ProgramStudi
+
+  data   Json
+  status StatusReview @default(SUBMITTED)
+
+  reviewedById Int?
+  reviewedBy   User?     @relation("ReviewedResponses", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+
+  reviewNote String?
+
+  revisionOfId Int?
+  revisionOf   Response?  @relation("Revision", fields: [revisionOfId], references: [id])
+  revisions    Response[] @relation("Revision")
+
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  table     String
+  recordId  String
+  oldValue  Json?
+  newValue  Json?
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id])
+  message    String
+  isRead     Boolean   @default(false)
+  responseId Int?
+  response   Response? @relation(fields: [responseId], references: [id])
+  createdAt  DateTime  @default(now())
+}
