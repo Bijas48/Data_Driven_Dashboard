@@ -1,0 +1,126 @@
+import {
+  PrismaClient,
+  Role,
+  ProgramStudi,
+  FieldType,
+  StatusReview,
+} from "../generated/prisma";
+import bcrypt from "bcrypt";
+
+const prisma = new PrismaClient();
+
+async function main() {
+  console.log("🌱 Seeding database...");
+
+  // === 1. USERS ===
+  const admin = await prisma.user.create({
+    data: {
+      email: "admin@upi.edu",
+      username: "superadmin",
+      password: await bcrypt.hash("admin123", 10),
+      role: Role.SUPER_ADMIN,
+      prodi: ProgramStudi.PGSD, // asal prodi admin (dummy aja)
+    },
+  });
+
+  const operatorPGSD = await prisma.user.create({
+    data: {
+      email: "op_pgsd@upi.edu",
+      username: "op_pgsd",
+      password: await bcrypt.hash("operator123", 10),
+      role: Role.OPERATOR,
+      prodi: ProgramStudi.PGSD,
+    },
+  });
+
+  // === 2. FORM + FIELD + TARGET ===
+  const formIKU2 = await prisma.form.create({
+    data: {
+      title: "IKU 2 - Mahasiswa Mendapat Pengalaman di Luar Kampus",
+      isActive: true,
+      fields: {
+        create: [
+          { label: "Nama Mahasiswa", type: FieldType.TEXT, required: true },
+          { label: "NIM", type: FieldType.TEXT, required: true },
+          {
+            label: "Jenis Kegiatan",
+            type: FieldType.SELECT,
+            options: ["Magang", "Pertukaran", "Penelitian"],
+            required: true,
+          },
+          { label: "Tanggal Mulai", type: FieldType.DATE, required: true },
+          { label: "Tanggal Selesai", type: FieldType.DATE, required: true },
+        ],
+      },
+      targets: {
+        create: {
+          valueNumber: 70,
+          satuan: "Mahasiswa",
+        },
+      },
+    },
+    include: { fields: true, targets: true },
+  });
+
+  // === 3. RESPONSE (Operator submit data) ===
+  const response = await prisma.response.create({
+    data: {
+      formId: formIKU2.id,
+      submittedById: operatorPGSD.id,
+      prodi: ProgramStudi.PGSD,
+      data: {
+        NamaMahasiswa: "Budi Santoso",
+        NIM: "202101234",
+        JenisKegiatan: "Magang",
+        TanggalMulai: "2025-01-10",
+        TanggalSelesai: "2025-06-30",
+      },
+      status: StatusReview.SUBMITTED,
+    },
+  });
+
+  const admins = await prisma.user.findMany({
+    where: { role: Role.SUPER_ADMIN },
+  });
+
+  for (const adm of admins) {
+    await prisma.notification.create({
+      data: {
+        userId: adm.id,
+        message: `Ada data baru di IKU "${formIKU2.title}" dari prodi ${response.prodi}`,
+        responseId: response.id,
+      },
+    });
+  }
+
+  // === 4. ADMIN Review (ubah status jadi REJECTED) ===
+  const reviewed = await prisma.response.update({
+    where: { id: response.id },
+    data: {
+      status: StatusReview.REJECTED,
+      reviewedById: admin.id,
+      reviewedAt: new Date(),
+      reviewNote: "Harap lengkapi tanggal selesai dengan benar.",
+    },
+  });
+
+  // === 5. Notification ke Operator ===
+  await prisma.notification.create({
+    data: {
+      userId: operatorPGSD.id,
+      message: "Response untuk IKU 2 ditolak. Perbaiki sesuai arahan Reviewer.",
+      responseId: reviewed.id,
+    },
+  });
+
+  console.log("✅ Seeding selesai!");
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
