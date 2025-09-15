@@ -53,14 +53,17 @@ model User {
 }
 
 model Form {
-  id        Int      @id @default(autoincrement())
-  title     String
-  createdAt DateTime @default(now())
-  isActive  Boolean  @default(true)
+  id       Int     @id @default(autoincrement())
+  title    String
+  isActive Boolean @default(true)
 
   fields    Field[]
   responses Response[]
   targets   Target[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+  deletedAt DateTime?
 }
 
 model Field {
@@ -103,13 +106,14 @@ model Response {
 
   reviewNote String?
 
-  revisionOfId Int?
+  revisionOfId Int?       @map("revision_of_id")
   revisionOf   Response?  @relation("Revision", fields: [revisionOfId], references: [id])
   revisions    Response[] @relation("Revision")
 
   notifications Notification[]
 
   createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 }
 

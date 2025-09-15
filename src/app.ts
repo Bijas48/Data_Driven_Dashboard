@@ -5,22 +5,18 @@ import morgan from "morgan";
 import rateLimit from "express-rate-limit";
 import session from "express-session";
 import hpp from "hpp";
-import pinoHttp from "pino-http";
 import dotenv from "dotenv";
-import { logger } from "./utils/logger";
 import authRoutes from "./routes/auth.routes";
 import { errorHandler } from "./middleware/error.middleware";
 
 import adminRoutes from "./routes/admin.routes";
 import formRoutes from "./routes/form.routes";
 import responseRoutes from "./routes/response.routes";
+import { httpLogger } from "./middleware/logger.middleware";
 
 dotenv.config();
 
 const app = express();
-
-// structured logger
-app.use(pinoHttp({ logger }));
 
 // http headers
 app.use(helmet());
@@ -39,6 +35,8 @@ app.use(hpp());
 // parse body
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true }));
+
+app.use(httpLogger);
 
 // morgan for access logs
 if (process.env.NODE_ENV !== "production") {

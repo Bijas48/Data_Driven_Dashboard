@@ -7,6 +7,7 @@ import {
   reviewResponse,
   softDeleteResponse,
   restoreResponse,
+  getResponseHistory,
 } from "../controllers/response.controller";
 
 const router = Router();
@@ -24,6 +25,9 @@ router.post(
   requireRole("SUPER_ADMIN"),
   reviewResponse
 );
+
+// Get data
+router.get("/:id", requireAuth, requireRole("SUPER_ADMIN"), getResponseHistory);
 
 // SUPER_ADMIN soft-delete / restore response
 router.delete(

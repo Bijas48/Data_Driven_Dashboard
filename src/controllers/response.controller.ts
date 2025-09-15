@@ -1,4 +1,4 @@
-import { Request, Response } from "express";
+import { Response } from "express";
 import prisma from "../prisma/client";
 import { audit } from "../services/audit.service";
 import {
@@ -7,10 +7,30 @@ import {
 } from "../services/notification.service";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { z } from "zod";
+import { ProgramStudi } from "../../generated/prisma";
+import { ok, fail } from "../utils/response";
+import { logger } from "../utils/logger";
+
+type RecursiveResponse = {
+  id: number;
+  formId: number;
+  submittedById: number;
+  prodi: string;
+  data: any;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+  reviewNote: string | null;
+  reviewedById: number | null;
+  reviewedAt: Date | null;
+  revisionOfId: number | null;
+  revisions: RecursiveResponse[];
+};
 
 const submitSchema = z.object({
   formId: z.number(),
-  prodi: z.string(),
+  prodi: z.enum(ProgramStudi),
   data: z.any(),
 });
 
@@ -18,16 +38,17 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
     const payload = submitSchema.parse(req.body);
+
     const created = await prisma.response.create({
       data: {
         formId: payload.formId,
         submittedById: userId,
-        prodi: payload.prodi as any,
+        prodi: payload.prodi,
         data: payload.data,
         status: "SUBMITTED",
       },
     });
-    // audit + notify admins
+
     await audit(
       userId,
       "SUBMIT_RESPONSE",
@@ -36,19 +57,21 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
       null,
       created
     );
+
     await notifyAllSuperAdmins(
       `Ada data baru di form id ${payload.formId} dari prodi ${payload.prodi}`,
       created.id
     );
-    res.status(201).json(created);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message ?? err });
+
+    logger.info({ responseId: created.id }, "Response submitted");
+    return ok(res, "Response submitted successfully", created, 201);
+  } catch (err) {
+    logger.error({ err }, "Failed to submit response");
+    return fail(res, err);
   }
 };
 
-/**
- * Edit response: only owner and only if status is REJECTED
- */
+// edit response (only REJECTED)
 const editSchema = z.object({
   data: z.any(),
 });
@@ -58,45 +81,61 @@ export const editResponse = async (req: AuthRequest, res: Response) => {
     const userId = req.user!.userId;
     const id = Number(req.params.id);
     const payload = editSchema.parse(req.body);
-    const r = await prisma.response.findUnique({ where: { id } });
-    if (!r) return res.status(404).json({ message: "Not found" });
-    if (r.submittedById !== userId)
-      return res.status(403).json({ message: "Forbidden" });
-    if (r.status !== "REJECTED")
-      return res.status(400).json({ message: "Cannot edit unless rejected" });
 
-    const updated = await prisma.response.update({
-      where: { id },
+    const original = await prisma.response.findUnique({ where: { id } });
+
+    if (!original) {
+      logger.warn({ id }, "Response not found");
+      return fail(res, new Error("Response not found"), 404);
+    }
+
+    if (original.submittedById !== userId) {
+      logger.warn({ id, userId }, "Forbidden edit attempt");
+      return fail(res, new Error("Forbidden"), 403);
+    }
+
+    if (original.status !== "REJECTED") {
+      logger.warn({ id }, "Edit denied: status not REJECTED");
+      return fail(res, new Error("Cannot edit unless rejected"), 400);
+    }
+
+    // buat response baru sebagai hasil revisi
+    const newResponse = await prisma.response.create({
       data: {
+        formId: original.formId,
+        submittedById: userId,
+        prodi: original.prodi,
         data: payload.data,
-        status: "SUBMITTED", // resubmit
-        reviewNote: null,
-        reviewedById: null,
-        reviewedAt: null,
+        status: "SUBMITTED",
+        revisionOfId: original.id, //  link ke response lama
       },
     });
+
     await audit(
       userId,
       "EDIT_RESPONSE_RESUBMIT",
       "Response",
-      String(id),
-      r,
-      updated
+      String(newResponse.id),
+      original,
+      newResponse
     );
-    // notify admins again
     await notifyAllSuperAdmins(
-      `Response id ${id} direvisi dan disubmit ulang`,
-      id
+      `Response id ${newResponse.id} direvisi dari ${original.id} dan disubmit ulang`,
+      newResponse.id
     );
-    res.json(updated);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message ?? err });
+
+    logger.info(
+      { id: newResponse.id, parent: original.id },
+      "Response resubmitted after edit"
+    );
+    return ok(res, "Response edited and resubmitted successfully", newResponse);
+  } catch (err) {
+    logger.error({ err }, "Failed to edit response");
+    return fail(res, err);
   }
 };
 
-/**
- * Soft-delete response (SUPER_ADMIN) and restore
- */
+// soft delete response
 export const softDeleteResponse = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -110,14 +149,20 @@ export const softDeleteResponse = async (req: AuthRequest, res: Response) => {
       "Response",
       String(id),
       null,
-      { deletedAt: r.deletedAt }
+      {
+        deletedAt: r.deletedAt,
+      }
     );
-    res.json({ ok: true });
-  } catch (err: any) {
-    res.status(400).json({ error: err.message ?? err });
+
+    logger.warn({ id }, "Response soft-deleted");
+    return ok(res, "Response soft-deleted successfully", r);
+  } catch (err) {
+    logger.error({ err }, "Failed to soft-delete response");
+    return fail(res, err);
   }
 };
 
+// restore response
 export const restoreResponse = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -131,18 +176,19 @@ export const restoreResponse = async (req: AuthRequest, res: Response) => {
       "Response",
       String(id),
       null,
-      { restored: true }
+      {
+        restored: true,
+      }
     );
-    res.json({ ok: true, response: r });
-  } catch (err: any) {
-    res.status(400).json({ error: err.message ?? err });
+
+    logger.info({ id }, "Response restored");
+    return ok(res, "Response restored successfully", r);
+  } catch (err) {
+    logger.error({ err }, "Failed to restore response");
+    return fail(res, err);
   }
 };
 
-/**
- * Review endpoint (SUPER_ADMIN)
- * body: { status: "REVIEW"|"ACCEPTED"|"REJECTED", reviewNote?: string }
- */
 const reviewSchema = z.object({
   status: z.enum(["REVIEW", "ACCEPTED", "REJECTED"]),
   reviewNote: z.string().optional(),
@@ -153,8 +199,13 @@ export const reviewResponse = async (req: AuthRequest, res: Response) => {
     const adminId = req.user!.userId;
     const id = Number(req.params.id);
     const payload = reviewSchema.parse(req.body);
+
     const r = await prisma.response.findUnique({ where: { id } });
-    if (!r) return res.status(404).json({ message: "Response not found" });
+
+    if (!r) {
+      logger.warn({ id }, "Response not found for review");
+      return fail(res, new Error("Response not found"), 404);
+    }
 
     const updated = await prisma.response.update({
       where: { id },
@@ -167,15 +218,60 @@ export const reviewResponse = async (req: AuthRequest, res: Response) => {
     });
 
     await audit(adminId, "REVIEW_RESPONSE", "Response", String(id), r, updated);
-    // notify owner
     await notifyUser(
       r.submittedById,
       `Response id ${id} status berubah jadi ${payload.status}`,
       id
     );
 
-    res.json(updated);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message ?? err });
+    logger.info({ id, status: payload.status }, "Response reviewed");
+    return ok(
+      res,
+      `Response reviewed: status set to ${payload.status}`,
+      updated
+    );
+  } catch (err) {
+    logger.error({ err }, "Failed to review response");
+    return fail(res, err);
+  }
+};
+
+// get revisions of a response
+async function getResponseWithRevisions(
+  id: number
+): Promise<RecursiveResponse | null> {
+  const response = await prisma.response.findUnique({
+    where: { id },
+    include: {
+      revisions: true, // pastikan ada relasi `revisions` di schema
+    },
+  });
+
+  if (!response) return null;
+
+  const children: (RecursiveResponse | null)[] = await Promise.all(
+    response.revisions.map((rev) => getResponseWithRevisions(rev.id))
+  );
+
+  return {
+    ...response,
+    revisions: children.filter((c): c is RecursiveResponse => c !== null),
+  };
+}
+
+export const getResponseHistory = async (req: AuthRequest, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const response = await getResponseWithRevisions(id);
+
+    if (!response) {
+      logger.warn({ id }, "Response not found for history");
+      return fail(res, new Error("Response not found"), 404);
+    }
+
+    return ok(res, "Response history fetched successfully", response);
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch response history");
+    return fail(res, err);
   }
 };

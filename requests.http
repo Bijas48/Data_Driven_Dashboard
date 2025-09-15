@@ -1,3 +1,6 @@
+@TOKEN_ADMIN = 
+@TOKEN_OPERATOR = 
+
 ### Login dengan username
 POST http://localhost:5000/api/v1/auth/login
 Content-Type: application/json
@@ -15,3 +18,194 @@ Content-Type: application/json
   "usernameOrEmail": "admin@upi.edu",
   "password": "admin123"
 }
+
+### Login Superadmin
+POST http://localhost:5000/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "superadmin",
+  "password": "admin123"
+}
+
+### Buat Operator Baru
+POST http://localhost:5000/api/v1/admin/users
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "email": "op_tes@upi.edu",
+  "username": "op_tes",
+  "password": "operator123",
+  "prodi": "PGPAUD"
+}
+
+### Buat Form Baru (SUPER_ADMIN)
+POST http://localhost:5000/api/v1/forms
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "title": "Tracer Study MBKM 2025",
+  "fields": [
+    {
+      "label": "Nama Mahasiswa",
+      "type": "TEXT",
+      "required": true
+    },
+    {
+      "label": "NIM",
+      "type": "TEXT",
+      "required": true
+    },
+    {
+      "label": "Jenis Kegiatan",
+      "type": "SELECT",
+      "required": true,
+      "options": ["Magang", "Pertukaran", "Studi Independen"]
+    },
+    {
+      "label": "Tanggal Mulai",
+      "type": "DATE",
+      "required": true
+    },
+    {
+      "label": "Tanggal Selesai",
+      "type": "DATE",
+      "required": true
+    }
+  ],
+  "targets": [
+    {
+      "valueNumber": 200,
+      "satuan": "Mahasiswa"
+    }
+  ]
+}
+
+### Ambil Semua Form
+GET http://localhost:5000/api/v1/forms
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Get Form by ID
+GET http://localhost:5000/api/v1/forms/2
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Update Form
+PUT http://localhost:5000/api/v1/forms/2
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "title": "Tracer Study MBKM 2025 (Revisi)",
+  "fields": [
+    {
+      "label": "Nama Mahasiswa",
+      "type": "TEXT",
+      "required": true
+    },
+    {
+      "label": "NIM",
+      "type": "TEXT",
+      "required": true
+    },
+    {
+      "label": "Jenis Kegiatan",
+      "type": "SELECT",
+      "required": true,
+      "options": ["Magang", "Pertukaran", "Studi Independen", "KKN"]
+    }
+  ],
+  "targets": [
+    {
+      "valueNumber": 100,
+      "satuan": "Mahasiswa"
+    }
+  ]
+}
+
+### Soft Delete Form
+DELETE http://localhost:5000/api/v1/forms/2
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+
+### Restore Form
+PATCH http://localhost:5000/api/v1/forms/2/restore
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Get Deleted Forms (Recycle Bin)
+GET http://localhost:5000/api/v1/forms/deleted
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Login Operator
+POST http://localhost:5000/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "op_tes",
+  "password": "operator123"
+}
+
+### Submit Response
+POST http://localhost:5000/api/v1/responses
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_OPERATOR}}
+
+{
+  "formId": 2,
+  "prodi": "PGPAUD",
+  "data": {
+    "NamaMahasiswa": "Andi Wijaya",
+    "NIM": "202101111",
+    "JenisKegiatan": "Pertukaran",
+    "TanggalMulai": "2025-02-01",
+    "TanggalSelesai": "2025-07-30"
+  }
+}
+
+### Review Response - REJECTED
+POST http://localhost:5000/api/v1/responses/3/review
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "status": "REJECTED",
+  "reviewNote": "Data kurang lengkap"
+}
+
+### Edit & Resubmit Response
+PUT http://localhost:5000/api/v1/responses/3
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_OPERATOR}}
+
+{
+  "data": {
+    "NamaMahasiswa": "Andi Wijaya",
+    "NIM": "202101111",
+    "JenisKegiatan": "Pertukaran",
+    "TanggalMulai": "2025-02-01",
+    "TanggalSelesai": "2025-08-15"
+  }
+}
+
+### Review Response - ACCEPTED
+POST http://localhost:5000/api/v1/responses/4/review
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "status": "ACCEPTED"
+}
+
+### Get Response Detail with Revision
+GET http://localhost:5000/api/v1/responses/3
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+
+### Soft Delete Response
+DELETE http://localhost:5000/api/v1/responses/2
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Restore Response
+POST http://localhost:5000/api/v1/responses/2/restore
+Authorization: Bearer {{TOKEN_ADMIN}}
