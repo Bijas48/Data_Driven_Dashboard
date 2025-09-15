@@ -7,6 +7,8 @@ import {
   restoreUser,
   adminResetPassword,
   changePassword,
+  getAllOperators,
+  updateUser,
 } from "../controllers/user.controller";
 
 const router = Router();
@@ -38,5 +40,16 @@ router.post(
 
 // change own password (any authenticated user)
 router.post("/me/change-password", requireAuth, changePassword);
+
+// fetch all operators
+router.get(
+  "/users/operators",
+  requireAuth,
+  requireRole("SUPER_ADMIN"),
+  getAllOperators
+);
+
+// Update Operator by ID
+router.put("/users/:id", requireAuth, requireRole("SUPER_ADMIN"), updateUser);
 
 export default router;

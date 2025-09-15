@@ -3,6 +3,7 @@ import prisma from "../prisma/client";
 import bcrypt from "bcrypt";
 import * as jwt from "jsonwebtoken";
 import { logger } from "../utils/logger";
+import { audit } from "../services/audit.service";
 
 export const login = async (req: Request, res: Response) => {
   const { usernameOrEmail, password } = req.body;
@@ -34,6 +35,10 @@ export const login = async (req: Request, res: Response) => {
       { expiresIn: process.env.JWT_EXPIRES_IN || "1h" } as jwt.SignOptions
     );
 
+    await audit(user.id, "LOGIN", "User", String(user.id), null, {
+      message: "User logged in",
+    });
+
     res.json({
       token,
       user: {
@@ -41,6 +46,7 @@ export const login = async (req: Request, res: Response) => {
         email: user.email,
         username: user.username,
         role: user.role,
+        prodi: user.prodi,
       },
     });
   } catch (err) {

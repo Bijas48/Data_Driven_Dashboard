@@ -36,11 +36,9 @@ export const createOperator = async (req: AuthRequest, res: Response) => {
       null,
       { email: user.email, username: user.username, role: user.role }
     );
-    res
-      .status(201)
-      .json({
-        user: { id: user.id, email: user.email, username: user.username },
-      });
+    res.status(201).json({
+      user: { id: user.id, email: user.email, username: user.username },
+    });
   } catch (err: any) {
     res.status(400).json({ error: err.message ?? err });
   }
@@ -142,6 +140,52 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
       by: userId,
     });
     res.json({ ok: true });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message ?? err });
+  }
+};
+
+/**
+ * ADMIN / SUPER_ADMIN - fetch all OPERATOR users
+ */
+export const getAllOperators = async (req: AuthRequest, res: Response) => {
+  try {
+    const data = await prisma.user.findMany({
+      where: { role: "OPERATOR", deletedAt: null },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        prodi: true,
+        deletedAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    res.json({ data });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message ?? err });
+  }
+};
+
+export const updateUser = async (req: AuthRequest, res: Response) => {
+  const id = Number(req.params.id);
+  try {
+    const { email, username, role, prodi, deletedAt } = req.body;
+    const user = await prisma.user.update({
+      where: { id },
+      data: {
+        email,
+        username,
+        role,
+        prodi,
+        deletedAt: deletedAt ?? null,
+      },
+    });
+    await audit(req.user!.userId, "UPDATE_USER", "User", String(id), null, {
+      updatedFields: { email, username, role, prodi, deletedAt },
+    });
+    res.json(user);
   } catch (err: any) {
     res.status(400).json({ error: err.message ?? err });
   }

@@ -2,6 +2,8 @@ import app from "./app";
 import dotenv from "dotenv";
 import { logger } from "./utils/logger";
 
+import "./cron/cleanup";
+
 dotenv.config();
 
 const port = process.env.PORT ? Number(process.env.PORT) : 5000;

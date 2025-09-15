@@ -67,7 +67,7 @@ export const getForms = async (req: AuthRequest, res: Response) => {
     const forms = await prisma.form.findMany({
       where: { deletedAt: null },
       include: { fields: true, targets: true },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: "asc" },
     });
 
     logger.debug({ count: forms.length }, "Fetched active forms");

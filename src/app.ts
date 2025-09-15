@@ -12,6 +12,7 @@ import { errorHandler } from "./middleware/error.middleware";
 import adminRoutes from "./routes/admin.routes";
 import formRoutes from "./routes/form.routes";
 import responseRoutes from "./routes/response.routes";
+import deletedRoutes from "./routes/deleted.routes";
 import { httpLogger } from "./middleware/logger.middleware";
 
 dotenv.config();
@@ -50,7 +51,7 @@ const limiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
-app.use(limiter);
+// app.use(limiter);
 
 app.use(
   session({
@@ -70,6 +71,7 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/forms", formRoutes);
 app.use("/api/v1/responses", responseRoutes);
+app.use("/api/v1/deleted", deletedRoutes);
 
 // error handler
 app.use(errorHandler);

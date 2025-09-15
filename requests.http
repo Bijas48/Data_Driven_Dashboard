@@ -40,6 +40,19 @@ Authorization: Bearer {{TOKEN_ADMIN}}
   "prodi": "PGPAUD"
 }
 
+### Buat Operator Baru
+POST http://localhost:5000/api/v1/admin/users
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "email": "systeminternal@upi.edu",
+  "username": "system_internal",
+  "password": "system_internal",
+  "prodi": "PSTI",
+  "role": "SUPER_ADMIN"
+}
+
 ### Buat Form Baru (SUPER_ADMIN)
 POST http://localhost:5000/api/v1/forms
 Content-Type: application/json
@@ -164,7 +177,7 @@ Authorization: Bearer {{TOKEN_OPERATOR}}
 }
 
 ### Review Response - REJECTED
-POST http://localhost:5000/api/v1/responses/3/review
+POST http://localhost:5000/api/v1/responses/2/review
 Content-Type: application/json
 Authorization: Bearer {{TOKEN_ADMIN}}
 
@@ -174,7 +187,7 @@ Authorization: Bearer {{TOKEN_ADMIN}}
 }
 
 ### Edit & Resubmit Response
-PUT http://localhost:5000/api/v1/responses/3
+PUT http://localhost:5000/api/v1/responses/2
 Content-Type: application/json
 Authorization: Bearer {{TOKEN_OPERATOR}}
 
@@ -189,7 +202,7 @@ Authorization: Bearer {{TOKEN_OPERATOR}}
 }
 
 ### Review Response - ACCEPTED
-POST http://localhost:5000/api/v1/responses/4/review
+POST http://localhost:5000/api/v1/responses/3/review
 Content-Type: application/json
 Authorization: Bearer {{TOKEN_ADMIN}}
 
@@ -198,8 +211,13 @@ Authorization: Bearer {{TOKEN_ADMIN}}
 }
 
 ### Get Response Detail with Revision
-GET http://localhost:5000/api/v1/responses/3
+GET http://localhost:5000/api/v1/responses/2
 Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Get Response by Form
+GET http://localhost:5000/api/v1/responses/form/1
+Authorization: Bearer {{TOKEN_ADMIN}}
+
 
 
 ### Soft Delete Response
@@ -208,4 +226,8 @@ Authorization: Bearer {{TOKEN_ADMIN}}
 
 ### Restore Response
 POST http://localhost:5000/api/v1/responses/2/restore
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Get Deleted Data
+GET http://localhost:5000/api/v1/deleted
 Authorization: Bearer {{TOKEN_ADMIN}}

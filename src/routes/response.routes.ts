@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware";
 import { requireRole } from "../middleware/role.middleware";
 import {
+  getResponsesByForm,
   submitResponse,
   editResponse,
   reviewResponse,
@@ -11,6 +12,14 @@ import {
 } from "../controllers/response.controller";
 
 const router = Router();
+
+// SUPER_ADMIN & OPERATOR bisa lihat responses by form
+router.get(
+  "/form/:formId",
+  requireAuth,
+  requireRole("SUPER_ADMIN", "OPERATOR"),
+  getResponsesByForm
+);
 
 // OPERATOR submit
 router.post("/", requireAuth, requireRole("OPERATOR"), submitResponse);

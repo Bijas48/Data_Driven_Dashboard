@@ -28,6 +28,55 @@ type RecursiveResponse = {
   revisions: RecursiveResponse[];
 };
 
+// get all responses grouped by form
+export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
+  try {
+    const formId = Number(req.params.formId);
+
+    const userId = req.user!.userId;
+    const role = req.user!.role;
+
+    const form = await prisma.form.findUnique({
+      where: { id: formId, deletedAt: null },
+      include: {
+        fields: true,
+        targets: true,
+      },
+    });
+
+    if (!form) {
+      logger.warn({ formId }, "Form not found for fetching responses");
+      return fail(res, new Error("Form not found"), 404);
+    }
+
+    const whereCondition: any = { formId, deletedAt: null };
+
+    if (role === "OPERATOR") {
+      whereCondition.submittedById = userId;
+    }
+
+    const responses = await prisma.response.findMany({
+      where: whereCondition,
+      include: {
+        revisions: true, // kalau mau lihat revisinya langsung
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    logger.info(
+      { formId, count: responses.length },
+      "Fetched responses for form"
+    );
+    return ok(res, "Responses fetched successfully", {
+      form,
+      responses,
+    });
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch responses by form");
+    return fail(res, err, 500);
+  }
+};
+
 const submitSchema = z.object({
   formId: z.number(),
   prodi: z.enum(ProgramStudi),
