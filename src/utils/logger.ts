@@ -10,6 +10,7 @@ const logger = pino({
             colorize: true,
             translateTime: "SYS:standard",
             ignore: "pid,hostname",
+            singleLine: true, // log lebih ringkas
           },
         }
       : undefined,
