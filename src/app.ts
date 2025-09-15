@@ -13,6 +13,8 @@ import adminRoutes from "./routes/admin.routes";
 import formRoutes from "./routes/form.routes";
 import responseRoutes from "./routes/response.routes";
 import deletedRoutes from "./routes/deleted.routes";
+import notificationRoutes from "./routes/notification.routes";
+import auditRoutes from "./routes/audit.routes";
 import { httpLogger } from "./middleware/logger.middleware";
 
 dotenv.config();
@@ -72,6 +74,8 @@ app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/forms", formRoutes);
 app.use("/api/v1/responses", responseRoutes);
 app.use("/api/v1/deleted", deletedRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/audit", auditRoutes);
 
 // error handler
 app.use(errorHandler);

@@ -108,7 +108,7 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
     );
 
     await notifyAllSuperAdmins(
-      `Ada data baru di form id ${payload.formId} dari prodi ${payload.prodi}`,
+      `Ada data baru di IKU id ${payload.formId} dari prodi ${payload.prodi}`,
       created.id
     );
 
