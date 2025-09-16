@@ -1,4 +1,4 @@
-import { Request, Response } from "express";
+import { Response } from "express";
 import prisma from "../prisma/client";
 import bcrypt from "bcrypt";
 import { audit } from "../services/audit.service";
@@ -6,7 +6,7 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { z } from "zod";
 
 const createUserSchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
   username: z.string().min(3),
   password: z.string().min(6),
   prodi: z.string(), // should match ProgramStudi enum

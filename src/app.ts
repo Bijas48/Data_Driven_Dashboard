@@ -10,6 +10,7 @@ import authRoutes from "./routes/auth.routes";
 import { errorHandler } from "./middleware/error.middleware";
 
 import adminRoutes from "./routes/admin.routes";
+import sidebarRoutes from "./routes/sidebar.routes";
 import formRoutes from "./routes/form.routes";
 import responseRoutes from "./routes/response.routes";
 import deletedRoutes from "./routes/deleted.routes";
@@ -70,6 +71,7 @@ app.use(
 
 // routes
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/sidebar", sidebarRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/forms", formRoutes);
 app.use("/api/v1/responses", responseRoutes);

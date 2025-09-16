@@ -1,6 +1,7 @@
 import { Response } from "express";
 import prisma from "../prisma/client";
 import { AuthRequest } from "../middleware/auth.middleware";
+import { ok, fail } from "../utils/response";
 
 export const getAuditLogs = async (req: AuthRequest, res: Response) => {
   try {
@@ -30,8 +31,8 @@ export const getAuditLogs = async (req: AuthRequest, res: Response) => {
       prisma.auditLog.count(),
     ]);
 
-    res.json({ data: logs, total });
-  } catch (err: any) {
-    res.status(400).json({ error: err.message ?? err });
+    return ok(res, "Successfully fetched audit logs", { logs, total });
+  } catch (err: unknown) {
+    return fail(res, err, 400);
   }
 };
