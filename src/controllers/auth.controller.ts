@@ -30,7 +30,7 @@ export const login = async (req: Request, res: Response) => {
     }
 
     const token = jwt.sign(
-      { userId: user.id, role: user.role },
+      { userId: user.id, role: user.role, prodi: user.prodi },
       jwtSecret as jwt.Secret,
       { expiresIn: process.env.JWT_EXPIRES_IN || "1h" } as jwt.SignOptions
     );

@@ -32,7 +32,6 @@ type RecursiveResponse = {
 export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
   try {
     const formId = Number(req.params.formId);
-
     const userId = req.user!.userId;
     const role = req.user!.role;
 
@@ -50,26 +49,36 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
     }
 
     const whereCondition: any = { formId, deletedAt: null };
-
     if (role === "OPERATOR") {
       whereCondition.submittedById = userId;
     }
 
+    // ambil semua response untuk form ini
     const responses = await prisma.response.findMany({
       where: whereCondition,
       include: {
-        revisions: true, // kalau mau lihat revisinya langsung
+        form: { select: { id: true, title: true, fields: true } },
+        submittedBy: { select: { id: true, email: true } },
+        reviewedBy: { select: { id: true, email: true } },
       },
       orderBy: { createdAt: "desc" },
     });
 
+    // filter hanya latest revision
+    const latestResponses = responses.filter((resp) => {
+      return !responses.some(
+        (other) => other.revisionOfId === resp.id && other.deletedAt === null
+      );
+    });
+
     logger.info(
-      { formId, count: responses.length },
-      "Fetched responses for form"
+      { formId, count: latestResponses.length },
+      "Fetched latest responses for form"
     );
-    return ok(res, "Responses fetched successfully", {
+
+    return ok(res, "Latest responses fetched successfully", {
       form,
-      responses,
+      responses: latestResponses,
     });
   } catch (err) {
     logger.error({ err }, "Failed to fetch responses by form");
@@ -79,20 +88,24 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
 
 const submitSchema = z.object({
   formId: z.number(),
-  prodi: z.enum(ProgramStudi),
   data: z.any(),
 });
 
 export const submitResponse = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
+    const userProdi = req.user!.prodi;
     const payload = submitSchema.parse(req.body);
+
+    if (!userProdi) {
+      return fail(res, new Error("User tidak memiliki prodi"), 400);
+    }
 
     const created = await prisma.response.create({
       data: {
         formId: payload.formId,
         submittedById: userId,
-        prodi: payload.prodi,
+        prodi: userProdi,
         data: payload.data,
         status: "SUBMITTED",
       },
@@ -108,7 +121,7 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
     );
 
     await notifyAllSuperAdmins(
-      `Ada data baru di IKU id ${payload.formId} dari prodi ${payload.prodi}`,
+      `Ada data baru di IKU id ${payload.formId} dari prodi ${userProdi}`,
       created.id
     );
 

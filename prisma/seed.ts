@@ -69,11 +69,11 @@ async function main() {
       submittedById: operatorPGSD.id,
       prodi: ProgramStudi.PGSD,
       data: {
-        NamaMahasiswa: "Budi Santoso",
-        NIM: "202101234",
-        JenisKegiatan: "Magang",
-        TanggalMulai: "2025-01-10",
-        TanggalSelesai: "2025-06-30",
+        [formIKU2.fields[0].id]: "Budi Santoso", // Nama Mahasiswa
+        [formIKU2.fields[1].id]: "202101234", // NIM
+        [formIKU2.fields[2].id]: "Magang", // Jenis Kegiatan
+        [formIKU2.fields[3].id]: "2025-01-10", // Tanggal Mulai
+        [formIKU2.fields[4].id]: "2025-06-30", // Tanggal Selesai
       },
       status: StatusReview.SUBMITTED,
     },
