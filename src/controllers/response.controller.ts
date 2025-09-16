@@ -7,7 +7,6 @@ import {
 } from "../services/notification.service";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { z } from "zod";
-import { ProgramStudi } from "../../generated/prisma";
 import { ok, fail } from "../utils/response";
 import { logger } from "../utils/logger";
 
@@ -34,6 +33,7 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
     const formId = Number(req.params.formId);
     const userId = req.user!.userId;
     const role = req.user!.role;
+    const { year, triwulan } = req.query;
 
     const form = await prisma.form.findUnique({
       where: { id: formId, deletedAt: null },
@@ -52,6 +52,12 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
     if (role === "OPERATOR") {
       whereCondition.submittedById = userId;
     }
+    if (year && triwulan) {
+      whereCondition.period = {
+        year: Number(year),
+        triwulan: String(triwulan),
+      };
+    }
 
     // ambil semua response untuk form ini
     const responses = await prisma.response.findMany({
@@ -60,6 +66,7 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
         form: { select: { id: true, title: true, fields: true } },
         submittedBy: { select: { id: true, email: true } },
         reviewedBy: { select: { id: true, email: true } },
+        period: true,
       },
       orderBy: { createdAt: "desc" },
     });
@@ -89,6 +96,7 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
 const submitSchema = z.object({
   formId: z.number(),
   data: z.any(),
+  periodId: z.number(),
 });
 
 export const submitResponse = async (req: AuthRequest, res: Response) => {
@@ -101,9 +109,17 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
       return fail(res, new Error("User tidak memiliki prodi"), 400);
     }
 
+    const period = await prisma.period.findUnique({
+      where: { id: payload.periodId },
+    });
+    if (!period || !period.isActive) {
+      return fail(res, new Error("Periode tidak valid atau tidak aktif"), 400);
+    }
+
     const created = await prisma.response.create({
       data: {
         formId: payload.formId,
+        periodId: payload.periodId,
         submittedById: userId,
         prodi: userProdi,
         data: payload.data,
@@ -165,6 +181,7 @@ export const editResponse = async (req: AuthRequest, res: Response) => {
     const newResponse = await prisma.response.create({
       data: {
         formId: original.formId,
+        periodId: original.periodId,
         submittedById: userId,
         prodi: original.prodi,
         data: payload.data,

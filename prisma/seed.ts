@@ -6,6 +6,7 @@ import {
   StatusReview,
 } from "../generated/prisma";
 import bcrypt from "bcrypt";
+import { Triwulan } from "../generated/prisma";
 
 const prisma = new PrismaClient();
 
@@ -19,25 +20,34 @@ async function main() {
       username: "superadmin",
       password: await bcrypt.hash("admin123", 10),
       role: Role.SUPER_ADMIN,
-      prodi: ProgramStudi.PGSD, // asal prodi admin (dummy aja)
+      prodi: ProgramStudi.PSTI, // asal prodi admin (dummy aja)
     },
   });
 
-  const operatorPGSD = await prisma.user.create({
+  const operatorPSTI = await prisma.user.create({
     data: {
-      email: "op_pgsd@upi.edu",
-      username: "op_pgsd",
+      email: "op_psti@upi.edu",
+      username: "op_psti",
       password: await bcrypt.hash("operator123", 10),
       role: Role.OPERATOR,
-      prodi: ProgramStudi.PGSD,
+      prodi: ProgramStudi.PSTI,
+    },
+  });
+
+  const periodActive = await prisma.period.create({
+    data: {
+      year: 2025,
+      triwulan: Triwulan.Q1,
+      isActive: true,
     },
   });
 
   // === 2. FORM + FIELD + TARGET ===
   const formIKU2 = await prisma.form.create({
     data: {
-      title: "IKU 2 - Mahasiswa Mendapat Pengalaman di Luar Kampus",
+      title: "IKU 1 - Mahasiswa Mendapat Pengalaman di Luar Kampus",
       isActive: true,
+      denominator: 1000,
       fields: {
         create: [
           { label: "Nama Mahasiswa", type: FieldType.TEXT, required: true },
@@ -66,8 +76,9 @@ async function main() {
   const response = await prisma.response.create({
     data: {
       formId: formIKU2.id,
-      submittedById: operatorPGSD.id,
+      submittedById: operatorPSTI.id,
       prodi: ProgramStudi.PGSD,
+      periodId: periodActive.id,
       data: {
         [formIKU2.fields[0].id]: "Budi Santoso", // Nama Mahasiswa
         [formIKU2.fields[1].id]: "202101234", // NIM
@@ -107,8 +118,8 @@ async function main() {
   // === 5. Notification ke Operator ===
   await prisma.notification.create({
     data: {
-      userId: operatorPGSD.id,
-      message: "Response untuk IKU 2 ditolak. Perbaiki sesuai arahan Reviewer.",
+      userId: operatorPSTI.id,
+      message: "Response untuk IKU 2 ditolak.",
       responseId: reviewed.id,
     },
   });

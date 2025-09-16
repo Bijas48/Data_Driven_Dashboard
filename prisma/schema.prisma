@@ -35,6 +35,13 @@ enum StatusReview {
   REJECTED
 }
 
+enum Triwulan {
+  Q1
+  Q2
+  Q3
+  Q4
+}
+
 model User {
   id       Int          @id @default(autoincrement())
   email    String       @unique
@@ -60,6 +67,8 @@ model Form {
   fields    Field[]
   responses Response[]
   targets   Target[]
+
+  denominator Float?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @default(now()) @updatedAt
@@ -93,6 +102,9 @@ model Response {
   formId Int
   form   Form @relation(fields: [formId], references: [id])
 
+  periodId Int
+  period   Period @relation(fields: [periodId], references: [id])
+
   submittedById Int
   submittedBy   User         @relation("SubmittedResponses", fields: [submittedById], references: [id])
   prodi         ProgramStudi
@@ -115,6 +127,16 @@ model Response {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+}
+
+model Period {
+  id       Int      @id @default(autoincrement())
+  year     Int
+  triwulan Triwulan
+  isActive Boolean  @default(false) // hanya yang true bisa dipilih Operator
+
+  responses Response[]
+  createdAt DateTime   @default(now())
 }
 
 model AuditLog {

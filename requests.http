@@ -1,6 +1,12 @@
 @TOKEN_ADMIN = 
 @TOKEN_OPERATOR = 
 
+### Cek Kondisi Database
+GET http://localhost:5000/healthz
+
+### Cek Kondisi Database
+GET http://localhost:5000/readyz
+
 ### Login dengan email
 POST http://localhost:5000/api/v1/auth/login
 Content-Type: application/json
@@ -10,14 +16,37 @@ Content-Type: application/json
   "password": "admin123"
 }
 
-### Login Superadmin
-POST http://localhost:5000/api/v1/auth/login
+### Get Periods
+GET http://localhost:5000/api/v1/period
 Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Create New Period
+POST http://localhost:5000/api/v1/period
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
 
 {
-  "email": "superadmin",
-  "password": "admin123"
+  "year": 2025,
+  "triwulan": "Q2",
+  "isActive": true
 }
+
+### Update Period
+PUT http://localhost:5000/api/v1/period/2
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "year": 2025,
+  "triwulan": "Q2",
+  "isActive": false
+}
+
+### Get Active Periods
+GET http://localhost:5000/api/v1/period/active
+Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
 
 ### Buat Operator Baru
 POST http://localhost:5000/api/v1/admin/users

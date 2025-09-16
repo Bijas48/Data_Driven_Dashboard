@@ -5,18 +5,21 @@ import morgan from "morgan";
 import rateLimit from "express-rate-limit";
 import session from "express-session";
 import hpp from "hpp";
+import compression from "compression";
 import dotenv from "dotenv";
 import authRoutes from "./routes/auth.routes";
 import { errorHandler } from "./middleware/error.middleware";
 
 import adminRoutes from "./routes/admin.routes";
 import sidebarRoutes from "./routes/sidebar.routes";
+import periodRoutes from "./routes/period.routes";
 import formRoutes from "./routes/form.routes";
 import responseRoutes from "./routes/response.routes";
 import deletedRoutes from "./routes/deleted.routes";
 import notificationRoutes from "./routes/notification.routes";
 import auditRoutes from "./routes/audit.routes";
 import { httpLogger } from "./middleware/logger.middleware";
+import prisma from "./prisma/client";
 
 dotenv.config();
 
@@ -24,11 +27,12 @@ const app = express();
 
 // http headers
 app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: { policy: "same-site" } }));
 
 // cors
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN ?? "*",
+    origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
     credentials: true,
   })
 );
@@ -36,9 +40,12 @@ app.use(
 // Prevent HTTP Parameter Pollution
 app.use(hpp());
 
+// compress responses
+app.use(compression());
+
 // parse body
 app.use(express.json({ limit: "10kb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 
 app.use(httpLogger);
 
@@ -53,18 +60,29 @@ const limiter = rateLimit({
   max: Number(process.env.RATE_LIMIT_MAX ?? 100),
   standardHeaders: true,
   legacyHeaders: false,
+  message: "Too many requests, please try again later.",
 });
-// app.use(limiter);
+app.use(limiter);
+
+const authLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 5,
+  message: "Too many login attempts. Try again in 1 minute.",
+});
+app.use("/api/v1/auth/login", authLimiter);
 
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "changeme",
+    secret:
+      process.env.SESSION_SECRET ||
+      "9f3e7a8d6b5a2c4c1e90b8fbdca9e3178cbd49e0e0f4a16c3f39a6dd49fe1a2d",
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       maxAge: 1000 * 60 * 60, // 1 hour
+      sameSite: "strict",
     },
   })
 );
@@ -72,12 +90,65 @@ app.use(
 // routes
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/sidebar", sidebarRoutes);
+app.use("/api/v1/period", periodRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/forms", formRoutes);
 app.use("/api/v1/responses", responseRoutes);
 app.use("/api/v1/deleted", deletedRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/audit", auditRoutes);
+
+// LIVENESS: cek apakah service masih hidup (minimal query DB)
+app.get("/healthz", async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+
+    res.status(200).json({
+      status: "ok",
+      type: "liveness",
+      uptime: process.uptime(),
+      timestamp: Date.now(),
+    });
+  } catch (err) {
+    console.error("Liveness check failed:", err);
+
+    res.status(500).json({
+      status: "unhealthy",
+      type: "liveness",
+      error: "Database connection failed",
+      timestamp: Date.now(),
+    });
+  }
+});
+
+// READINESS: cek apakah service benar-benar siap melayani request
+app.get("/readyz", async (req, res) => {
+  try {
+    // contoh: cek apakah tabel "User" bisa diakses
+    const userCount = await prisma.user.count();
+
+    res.status(200).json({
+      status: "ok",
+      type: "readiness",
+      dependencies: {
+        database: "connected",
+        usersTable: `accessible (${userCount} users)`,
+      },
+      timestamp: Date.now(),
+    });
+  } catch (err) {
+    console.error("Readiness check failed:", err);
+
+    res.status(500).json({
+      status: "unhealthy",
+      type: "readiness",
+      dependencies: {
+        database: "unavailable",
+      },
+      timestamp: Date.now(),
+    });
+  }
+});
 
 // error handler
 app.use(errorHandler);

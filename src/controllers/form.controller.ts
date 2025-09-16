@@ -9,6 +9,7 @@ import { logger } from "../utils/logger";
 const createFormSchema = z.object({
   title: z.string().min(1),
   isActive: z.boolean().optional(),
+  denominator: z.number().optional(),
   fields: z.array(
     z.object({
       label: z.string(),
@@ -39,6 +40,7 @@ export const createForm = async (req: AuthRequest, res: Response) => {
       data: {
         title: parsed.title,
         isActive: parsed.isActive ?? true,
+        denominator: parsed.denominator ?? null,
         fields: { create: parsed.fields as any },
         targets: { create: parsed.targets ?? ([] as any) },
       },
@@ -112,6 +114,7 @@ export const updateForm = async (req: AuthRequest, res: Response) => {
       data: {
         title: parsed.title,
         isActive: parsed.isActive,
+        denominator: parsed.denominator,
         fields: parsed.fields
           ? { deleteMany: {}, create: parsed.fields as any }
           : undefined,
