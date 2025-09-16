@@ -6,7 +6,7 @@ POST http://localhost:5000/api/v1/auth/login
 Content-Type: application/json
 
 {
-  "usernameOrEmail": "admin@upi.edu",
+  "email": "admin@upi.edu",
   "password": "admin123"
 }
 
@@ -15,7 +15,7 @@ POST http://localhost:5000/api/v1/auth/login
 Content-Type: application/json
 
 {
-  "usernameOrEmail": "superadmin",
+  "email": "superadmin",
   "password": "admin123"
 }
 
@@ -146,7 +146,7 @@ POST http://localhost:5000/api/v1/auth/login
 Content-Type: application/json
 
 {
-  "usernameOrEmail": "op_tes",
+  "email": "op_tes@upi.edu",
   "password": "operator123"
 }
 

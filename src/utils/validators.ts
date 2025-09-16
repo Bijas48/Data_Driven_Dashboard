@@ -1,6 +1,6 @@
 import { z } from "zod";
 
 export const loginSchema = z.object({
-  usernameOrEmail: z.string(),
+  email: z.string(),
   password: z.string(),
 });

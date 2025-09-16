@@ -6,13 +6,11 @@ import { logger } from "../utils/logger";
 import { audit } from "../services/audit.service";
 
 export const login = async (req: Request, res: Response) => {
-  const { usernameOrEmail, password } = req.body;
+  const { email, password } = req.body;
 
   try {
     const user = await prisma.user.findFirst({
-      where: {
-        OR: [{ email: usernameOrEmail }, { username: usernameOrEmail }],
-      },
+      where: { email: email },
     });
 
     if (!user) {
