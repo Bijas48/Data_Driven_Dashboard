@@ -147,7 +147,7 @@ export const adminResetPassword = async (req: AuthRequest, res: Response) => {
 
     await audit(
       req.user!.userId,
-      "RESET_PASSWORD_ADMIN",
+      "ADMIN_RESET_PASSWORD_OPERATOR",
       "User",
       String(id),
       null,
