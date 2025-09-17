@@ -238,7 +238,24 @@ Authorization: Bearer {{TOKEN_ADMIN}}
 GET http://localhost:5000/api/v1/responses/form/1
 Authorization: Bearer {{TOKEN_ADMIN}}
 
+### Get all notifications for logged-in user
+GET http://localhost:5000/api/v1/notifications
+Authorization: Bearer {{TOKEN_ADMIN}}
+Accept: application/json
 
+### Mark a single notification as read (ganti :id sesuai notification.id)
+POST http://localhost:5000/api/v1/notifications/6/read
+Authorization: Bearer {{TOKEN_ADMIN}}
+Content-Type: application/json
+
+### Mark all notifications as read
+POST http://localhost:5000/api/v1/notifications/read-all
+Authorization: Bearer {{TOKEN_ADMIN}}
+Content-Type: application/json
+
+### Subscribe to notifications via SSE (replace {{auth_token}} with real JWT)
+GET http://localhost:5000/api/v1/notifications/stream?token={{TOKEN_ADMIN}}
+Accept: text/event-stream
 
 ### Soft Delete Response
 DELETE http://localhost:5000/api/v1/responses/2

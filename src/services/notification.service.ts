@@ -20,13 +20,23 @@ export const notifyUser = async (
 /**
  * notifyAllSuperAdmins - gunakan saat ada response baru
  */
-export const notifyAllSuperAdmins = async (
+export async function notifyAllSuperAdmins(
   message: string,
   responseId?: number
-) => {
-  const admins = await prisma.user.findMany({
-    where: { role: "SUPER_ADMIN" } as any,
+) {
+  const superAdmins = await prisma.user.findMany({
+    where: { role: "SUPER_ADMIN" },
   });
-  const tasks = admins.map((a) => notifyUser(a.id, message, responseId));
-  return Promise.all(tasks);
-};
+
+  await Promise.all(
+    superAdmins.map((admin) =>
+      prisma.notification.create({
+        data: {
+          userId: admin.id,
+          message,
+          responseId,
+        },
+      })
+    )
+  );
+}

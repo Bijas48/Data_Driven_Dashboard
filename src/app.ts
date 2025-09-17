@@ -42,7 +42,12 @@ app.use(
 app.use(hpp());
 
 // compress responses
-app.use(compression());
+app.use((req, res, next) => {
+  if (req.originalUrl.includes("/api/v1/notifications/stream")) {
+    return next(); // skip compression untuk SSE
+  }
+  return compression()(req, res, next);
+});
 
 // parse body
 app.use(express.json({ limit: "10kb" }));
@@ -63,7 +68,13 @@ const limiter = rateLimit({
   legacyHeaders: false,
   message: "Too many requests, please try again later.",
 });
-app.use(limiter);
+
+app.use((req, res, next) => {
+  if (req.originalUrl.includes("/api/v1/notifications/stream")) {
+    return next(); // jangan limit SSE
+  }
+  return limiter(req, res, next);
+});
 
 const authLimiter = rateLimit({
   windowMs: 60_000,

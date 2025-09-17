@@ -1,4 +1,3 @@
-// src/controllers/notification.controller.ts
 import { Request, Response } from "express";
 import prisma from "../prisma/client";
 import { AuthRequest } from "../middleware/auth.middleware";
