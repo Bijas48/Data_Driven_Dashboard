@@ -77,7 +77,7 @@ async function main() {
     data: {
       formId: formIKU2.id,
       submittedById: operatorPSTI.id,
-      prodi: ProgramStudi.PGSD,
+      prodi: ProgramStudi.PSTI,
       periodId: periodActive.id,
       data: {
         [formIKU2.fields[0].id]: "Budi Santoso", // Nama Mahasiswa

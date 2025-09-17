@@ -2,6 +2,7 @@ import { Response } from "express";
 import prisma from "../prisma/client";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { ok, fail } from "../utils/response";
+import { json2csv } from "json-2-csv";
 
 export const getAuditLogs = async (req: AuthRequest, res: Response) => {
   try {
@@ -33,6 +34,78 @@ export const getAuditLogs = async (req: AuthRequest, res: Response) => {
 
     return ok(res, "Successfully fetched audit logs", { logs, total });
   } catch (err: unknown) {
+    return fail(res, err, 400);
+  }
+};
+
+// Export all logs as CSV
+export const exportAuditLogs = async (req: AuthRequest, res: Response) => {
+  try {
+    const sort = (req.query.sort as "asc" | "desc") || "desc";
+    const range = (req.query.range as string) || "all";
+    const from = req.query.from ? new Date(req.query.from as string) : null;
+    const to = req.query.to ? new Date(req.query.to as string) : null;
+
+    let where: any = {};
+
+    if (from && to) {
+      where.createdAt = { gte: from, lte: to };
+    } else if (range === "7d") {
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - 7);
+      where.createdAt = { gte: startDate };
+    } else if (range === "30d") {
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - 30);
+      where.createdAt = { gte: startDate };
+    }
+
+    const logs = await prisma.auditLog.findMany({
+      where,
+      orderBy: { createdAt: sort },
+      include: {
+        user: {
+          select: {
+            username: true,
+            email: true,
+            role: true,
+            prodi: true,
+          },
+        },
+      },
+    });
+
+    const csvData = logs.map((log) => ({
+      id: log.id,
+      action: log.action,
+      table: log.table,
+      recordId: log.recordId,
+      username: log.user.username,
+      email: log.user.email,
+      role: log.user.role,
+      prodi: log.user.prodi,
+      oldValue: JSON.stringify(log.oldValue ?? {}),
+      newValue: JSON.stringify(log.newValue ?? {}),
+      createdAt: log.createdAt.toISOString(),
+    }));
+
+    const csv = await json2csv(csvData, {
+      preventCsvInjection: true,
+      useDateIso8601Format: true,
+    });
+
+    const timestamp = new Date().toISOString().replace(/[:]/g, "-");
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="audit-log-${range}-${timestamp}.csv"`
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+
+    res.status(200).send(csv);
+  } catch (err) {
     return fail(res, err, 400);
   }
 };

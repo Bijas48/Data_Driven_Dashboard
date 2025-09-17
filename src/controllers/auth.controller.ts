@@ -4,6 +4,7 @@ import bcrypt from "bcrypt";
 import * as jwt from "jsonwebtoken";
 import { logger } from "../utils/logger";
 import { audit } from "../services/audit.service";
+import { fail } from "../utils/response";
 
 export const login = async (req: Request, res: Response) => {
   const { email, password } = req.body;
@@ -49,6 +50,6 @@ export const login = async (req: Request, res: Response) => {
     });
   } catch (err) {
     logger.error({ err }, "Login error");
-    res.status(500).json({ message: "Internal server error" });
+    fail(res, err, 400);
   }
 };
