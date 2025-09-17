@@ -19,7 +19,7 @@ export const getSidebar = async (req: AuthRequest, res: Response) => {
     logger.debug({ count: sidebars.length }, "Fetched sidebar");
     return ok(res, "Sidebar fetched successfully", sidebars);
   } catch (err) {
-    logger.error({ err }, "Failed to fetch sidebar");
+    logger.error({ userId: req.user!.userId, err }, "Failed to fetch sidebar");
     return fail(res, err, 500);
   }
 };

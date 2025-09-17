@@ -4,23 +4,27 @@ import bcrypt from "bcrypt";
 import * as jwt from "jsonwebtoken";
 import { logger } from "../utils/logger";
 import { audit } from "../services/audit.service";
-import { fail } from "../utils/response";
+import { fail, ok } from "../utils/response";
 
 export const login = async (req: Request, res: Response) => {
   const { email, password } = req.body;
 
   try {
+    logger.debug({ email }, "Login attempt");
+
     const user = await prisma.user.findFirst({
       where: { email: email },
     });
 
     if (!user) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      logger.warn({ email }, "Login failed: user not found");
+      return fail(res, new Error("Invalid credentials"), 401);
     }
 
     const match = await bcrypt.compare(password, user.password);
     if (!match) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      logger.warn({ email }, "Login failed: invalid password");
+      return fail(res, new Error("Invalid credentials"), 401);
     }
 
     const jwtSecret = process.env.JWT_SECRET;
@@ -38,7 +42,9 @@ export const login = async (req: Request, res: Response) => {
       message: "User logged in",
     });
 
-    res.json({
+    logger.info({ userId: user.id, email }, "User logged in successfully");
+
+    return ok(res, "Login successful", {
       token,
       user: {
         id: user.id,
@@ -49,7 +55,7 @@ export const login = async (req: Request, res: Response) => {
       },
     });
   } catch (err) {
-    logger.error({ err }, "Login error");
-    fail(res, err, 400);
+    logger.error({ email, err }, "Login error");
+    return fail(res, err, 400);
   }
 };

@@ -44,7 +44,10 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
     });
 
     if (!form) {
-      logger.warn({ formId }, "Form not found for fetching responses");
+      logger.warn(
+        { userId: req.user!.userId, formId },
+        "Form not found for fetching responses"
+      );
       return fail(res, new Error("Form not found"), 404);
     }
 
@@ -78,8 +81,8 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
       );
     });
 
-    logger.info(
-      { formId, count: latestResponses.length },
+    logger.debug(
+      { userId: req.user!.userId, formId, count: latestResponses.length },
       "Fetched latest responses for form"
     );
 
@@ -88,7 +91,10 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
       responses: latestResponses,
     });
   } catch (err) {
-    logger.error({ err }, "Failed to fetch responses by form");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to fetch responses by form"
+    );
     return fail(res, err, 500);
   }
 };
@@ -106,6 +112,7 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
     const payload = submitSchema.parse(req.body);
 
     if (!userProdi) {
+      logger.warn({ userId: req.user!.userId }, "User tidak memiliki prodi");
       return fail(res, new Error("User tidak memiliki prodi"), 400);
     }
 
@@ -113,6 +120,10 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
       where: { id: payload.periodId },
     });
     if (!period || !period.isActive) {
+      logger.warn(
+        { userId: req.user!.userId, periodId: payload.periodId },
+        "Periode tidak valid atau tidak aktif"
+      );
       return fail(res, new Error("Periode tidak valid atau tidak aktif"), 400);
     }
 
@@ -141,10 +152,16 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
       created.id
     );
 
-    logger.info({ responseId: created.id }, "Response submitted");
+    logger.info(
+      { userId: req.user!.userId, responseId: created.id },
+      "Response submitted"
+    );
     return ok(res, "Response submitted successfully", created, 201);
   } catch (err) {
-    logger.error({ err }, "Failed to submit response");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to submit response"
+    );
     return fail(res, err);
   }
 };
@@ -163,17 +180,20 @@ export const editResponse = async (req: AuthRequest, res: Response) => {
     const original = await prisma.response.findUnique({ where: { id } });
 
     if (!original) {
-      logger.warn({ id }, "Response not found");
+      logger.warn({ userId: req.user!.userId, id }, "Response not found");
       return fail(res, new Error("Response not found"), 404);
     }
 
     if (original.submittedById !== userId) {
-      logger.warn({ id, userId }, "Forbidden edit attempt");
+      logger.warn({ userId, id }, "Forbidden edit attempt");
       return fail(res, new Error("Forbidden"), 403);
     }
 
     if (original.status !== "REJECTED") {
-      logger.warn({ id }, "Edit denied: status not REJECTED");
+      logger.warn(
+        { userId: req.user!.userId, id },
+        "Edit denied: status not REJECTED"
+      );
       return fail(res, new Error("Cannot edit unless rejected"), 400);
     }
 
@@ -204,12 +224,12 @@ export const editResponse = async (req: AuthRequest, res: Response) => {
     );
 
     logger.info(
-      { id: newResponse.id, parent: original.id },
+      { userId: req.user!.userId, id: newResponse.id, parent: original.id },
       "Response resubmitted after edit"
     );
     return ok(res, "Response edited and resubmitted successfully", newResponse);
   } catch (err) {
-    logger.error({ err }, "Failed to edit response");
+    logger.error({ userId: req.user!.userId, err }, "Failed to edit response");
     return fail(res, err);
   }
 };
@@ -218,10 +238,12 @@ export const editResponse = async (req: AuthRequest, res: Response) => {
 export const softDeleteResponse = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
+
     const r = await prisma.response.update({
       where: { id },
       data: { deletedAt: new Date() },
     });
+
     await audit(
       req.user!.userId,
       "SOFT_DELETE_RESPONSE",
@@ -233,7 +255,7 @@ export const softDeleteResponse = async (req: AuthRequest, res: Response) => {
       }
     );
 
-    logger.warn({ id }, "Response soft-deleted");
+    logger.warn({ userId: req.user!.userId, id }, "Response soft-deleted");
     return ok(res, "Response soft-deleted successfully", r);
   } catch (err) {
     logger.error({ err }, "Failed to soft-delete response");
@@ -245,10 +267,12 @@ export const softDeleteResponse = async (req: AuthRequest, res: Response) => {
 export const restoreResponse = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
+
     const r = await prisma.response.update({
       where: { id },
       data: { deletedAt: null },
     });
+
     await audit(
       req.user!.userId,
       "RESTORE_RESPONSE",
@@ -260,7 +284,7 @@ export const restoreResponse = async (req: AuthRequest, res: Response) => {
       }
     );
 
-    logger.info({ id }, "Response restored");
+    logger.info({ userId: req.user!.userId, id }, "Response restored");
     return ok(res, "Response restored successfully", r);
   } catch (err) {
     logger.error({ err }, "Failed to restore response");
@@ -282,7 +306,10 @@ export const reviewResponse = async (req: AuthRequest, res: Response) => {
     const r = await prisma.response.findUnique({ where: { id } });
 
     if (!r) {
-      logger.warn({ id }, "Response not found for review");
+      logger.warn(
+        { userId: req.user!.userId, id },
+        "Response not found for review"
+      );
       return fail(res, new Error("Response not found"), 404);
     }
 
@@ -297,20 +324,27 @@ export const reviewResponse = async (req: AuthRequest, res: Response) => {
     });
 
     await audit(adminId, "REVIEW_RESPONSE", "Response", String(id), r, updated);
+
     await notifyUser(
       r.submittedById,
       `Response id ${id} status berubah jadi ${payload.status}`,
       id
     );
 
-    logger.info({ id, status: payload.status }, "Response reviewed");
+    logger.info(
+      { userId: req.user!.userId, id, status: payload.status },
+      "Response reviewed"
+    );
     return ok(
       res,
       `Response reviewed: status set to ${payload.status}`,
       updated
     );
   } catch (err) {
-    logger.error({ err }, "Failed to review response");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to review response"
+    );
     return fail(res, err);
   }
 };
@@ -341,16 +375,25 @@ async function getResponseWithRevisions(
 export const getResponseHistory = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
+    logger.debug({ userId: req.user!.userId, id }, "Fetching response history");
+
     const response = await getResponseWithRevisions(id);
 
     if (!response) {
-      logger.warn({ id }, "Response not found for history");
+      logger.warn(
+        { userId: req.user!.userId, id },
+        "Response not found for history"
+      );
       return fail(res, new Error("Response not found"), 404);
     }
 
+    logger.debug({ userId: req.user!.userId, id }, "Response history fetched");
     return ok(res, "Response history fetched successfully", response);
   } catch (err) {
-    logger.error({ err }, "Failed to fetch response history");
+    logger.error(
+      { userId: req.user?.userId, err },
+      "Failed to fetch response history"
+    );
     return fail(res, err);
   }
 };

@@ -55,10 +55,13 @@ export const createForm = async (req: AuthRequest, res: Response) => {
       result
     );
 
-    logger.info({ formId: result.id }, "Form created successfully");
+    logger.info(
+      { userId: req.user!.userId, formId: result.id },
+      "Form created successfully"
+    );
     return ok(res, "Form created successfully", result, 201);
   } catch (err) {
-    logger.error({ err }, "Failed to create form");
+    logger.error({ userId: req.user!.userId, err }, "Failed to create form");
     return fail(res, err);
   }
 };
@@ -75,7 +78,7 @@ export const getForms = async (req: AuthRequest, res: Response) => {
     logger.debug({ count: forms.length }, "Fetched active forms");
     return ok(res, "Forms fetched successfully", forms);
   } catch (err) {
-    logger.error({ err }, "Failed to fetch forms");
+    logger.error({ userId: req.user!.userId, err }, "Failed to fetch forms");
     return fail(res, err, 500);
   }
 };
@@ -94,10 +97,13 @@ export const getFormById = async (req: AuthRequest, res: Response) => {
       return fail(res, new Error("Form not found"), 404);
     }
 
-    logger.info({ id }, "Form fetched successfully");
+    logger.debug({ id }, "Form fetched successfully");
     return ok(res, "Form fetched successfully", form);
   } catch (err) {
-    logger.error({ err }, "Failed to fetch form by id");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to fetch form by id"
+    );
     return fail(res, err, 500);
   }
 };
@@ -134,10 +140,10 @@ export const updateForm = async (req: AuthRequest, res: Response) => {
       form
     );
 
-    logger.info({ id }, "Form updated successfully");
+    logger.info({ userId: req.user!.userId, id }, "Form updated successfully");
     return ok(res, "Form updated successfully", form);
   } catch (err) {
-    logger.error({ err }, "Failed to update form");
+    logger.error({ userId: req.user!.userId, err }, "Failed to update form");
     return fail(res, err);
   }
 };
@@ -153,10 +159,13 @@ export const softDeleteForm = async (req: AuthRequest, res: Response) => {
 
     await audit(req.user!.userId, "SOFT_DELETE_FORM", "Form", id, null, form);
 
-    logger.warn({ id }, "Form soft-deleted");
+    logger.warn({ userId: req.user!.userId, id }, "Form soft-deleted");
     return ok(res, "Form soft-deleted successfully", form);
   } catch (err) {
-    logger.error({ err }, "Failed to soft-delete form");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to soft-delete form"
+    );
     return fail(res, err);
   }
 };
@@ -172,10 +181,10 @@ export const restoreForm = async (req: AuthRequest, res: Response) => {
 
     await audit(req.user!.userId, "RESTORE_FORM", "Form", id, null, form);
 
-    logger.info({ id }, "Form restored");
+    logger.info({ userId: req.user!.userId, id }, "Form restored");
     return ok(res, "Form restored successfully", form);
   } catch (err) {
-    logger.error({ err }, "Failed to restore form");
+    logger.error({ userId: req.user!.userId, err }, "Failed to restore form");
     return fail(res, err);
   }
 };
@@ -192,7 +201,10 @@ export const getDeletedForms = async (req: AuthRequest, res: Response) => {
     logger.debug({ count: forms.length }, "Fetched deleted forms");
     return ok(res, "Deleted forms fetched successfully", forms);
   } catch (err) {
-    logger.error({ err }, "Failed to fetch deleted forms");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to fetch deleted forms"
+    );
     return fail(res, err, 500);
   }
 };

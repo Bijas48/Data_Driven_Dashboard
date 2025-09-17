@@ -1,9 +1,13 @@
-import { Request, Response } from "express";
+// src/controllers/deleted.controller.ts
+import { Response } from "express";
 import prisma from "../prisma/client";
+import { ok, fail } from "../utils/response";
+import { logger } from "../utils/logger";
+import { audit } from "../services/audit.service";
+import { AuthRequest } from "../middleware/auth.middleware";
 
-export const getSoftDeletedData = async (req: Request, res: Response) => {
+export const getSoftDeletedData = async (req: AuthRequest, res: Response) => {
   try {
-    // Ambil data soft-delete (deletedAt tidak null)
     const deletedUsers = await prisma.user.findMany({
       where: { deletedAt: { not: null } },
       select: {
@@ -42,20 +46,34 @@ export const getSoftDeletedData = async (req: Request, res: Response) => {
       orderBy: { deletedAt: "desc" },
     });
 
-    res.json({
+    logger.debug(
+      {
+        userId: req.user!.userId,
+        counts: {
+          users: deletedUsers.length,
+          forms: deletedForms.length,
+          responses: deletedResponses.length,
+        },
+      },
+      "Soft-deleted data retrieved successfully"
+    );
+
+    return ok(res, "Soft-deleted data retrieved successfully", {
       users: deletedUsers,
       forms: deletedForms,
       responses: deletedResponses,
     });
   } catch (err) {
-    console.error("Error fetching soft-deleted data", err);
-    res.status(500).json({ message: "Internal server error" });
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to fetch soft-deleted data"
+    );
+    return fail(res, err, 500);
   }
 };
 
-export const deleteHardAllData = async (req: Request, res: Response) => {
+export const deleteHardAllData = async (req: AuthRequest, res: Response) => {
   try {
-    
     const deletedUsers = await prisma.user.deleteMany({
       where: { deletedAt: { not: null } },
     });
@@ -68,55 +86,95 @@ export const deleteHardAllData = async (req: Request, res: Response) => {
       where: { deletedAt: { not: null } },
     });
 
-    res.json({
-      message: "Hard delete successful",
-      summary: {
+    await audit(req.user!.userId, "HARD_DELETE_ALL", "System", "-", null, {
+      usersDeleted: deletedUsers.count,
+      formsDeleted: deletedForms.count,
+      responsesDeleted: deletedResponses.count,
+    });
+
+    logger.info(
+      {
+        userId: req.user!.userId,
         usersDeleted: deletedUsers.count,
         formsDeleted: deletedForms.count,
         responsesDeleted: deletedResponses.count,
       },
+      "Hard delete all soft-deleted data successful"
+    );
+
+    return ok(res, "Hard delete successful", {
+      usersDeleted: deletedUsers.count,
+      formsDeleted: deletedForms.count,
+      responsesDeleted: deletedResponses.count,
     });
   } catch (err) {
-    console.error("Error hard deleting data", err);
-    res.status(500).json({ message: "Internal server error" });
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to hard deleting all data"
+    );
+    return fail(res, err, 500);
   }
 };
 
-export const deleteHardDeletedDataById = async (req: Request, res: Response) => {
+export const deleteHardDeletedDataById = async (
+  req: AuthRequest,
+  res: Response
+) => {
   const { type, id } = req.params;
 
   try {
     let result;
+    let actionName: string;
+
     switch (type) {
       case "user":
         result = await prisma.user.deleteMany({
           where: { id: Number(id), deletedAt: { not: null } },
         });
+        actionName = "HARD_DELETE_USER_BY_ID";
         break;
       case "form":
         result = await prisma.form.deleteMany({
           where: { id: Number(id), deletedAt: { not: null } },
         });
+        actionName = "HARD_DELETE_FORM_BY_ID";
         break;
       case "response":
         result = await prisma.response.deleteMany({
           where: { id: Number(id), deletedAt: { not: null } },
         });
+        actionName = "HARD_DELETE_RESPONSE_BY_ID";
         break;
       default:
-        return res.status(400).json({ message: "Invalid type parameter" });
+        logger.warn({ type }, "Invalid type parameter for hard delete by ID");
+        return fail(res, new Error("Invalid type parameter"), 400);
     }
 
     if (result.count === 0) {
-      return res.status(404).json({ message: "Data not found or not soft-deleted" });
+      logger.warn(
+        { userId: req.user!.userId, type, id },
+        "Data not found or not soft-deleted"
+      );
+      return fail(res, new Error("Data not found or not soft-deleted"), 404);
     }
 
-    res.json({
-      message: `Hard delete successful for ${type} with id ${id}`,
+    await audit(req.user!.userId, actionName, type, id, null, {
+      deletedCount: result.count,
+    });
+
+    logger.info(
+      { userId: req.user!.userId, type, id },
+      `Hard delete successful for ${type} with id ${id}`
+    );
+
+    return ok(res, `Hard delete successful for ${type} with id ${id}`, {
       deletedCount: result.count,
     });
   } catch (err) {
-    console.error("Error hard deleting by id", err);
-    res.status(500).json({ message: "Internal server error" });
+    logger.error(
+      { userId: req.user!.userId, err, type, id },
+      "Failed to hard deleting data by ID"
+    );
+    return fail(res, err, 500);
   }
 };

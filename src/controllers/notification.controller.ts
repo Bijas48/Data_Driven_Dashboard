@@ -1,3 +1,4 @@
+// src/controllers/notification.controller.ts
 import { Request, Response } from "express";
 import prisma from "../prisma/client";
 import { AuthRequest } from "../middleware/auth.middleware";
@@ -21,9 +22,17 @@ export const getNotifications = async (req: AuthRequest, res: Response) => {
       where: { userId },
       orderBy: { createdAt: "desc" },
     });
+
+    logger.debug(
+      { userId, count: notifications.length },
+      "Fetched notifications successfully"
+    );
     return ok(res, "Notifications fetched successfully", notifications);
   } catch (err) {
-    logger.error({ err }, "Failed to fetch notifications");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to fetch notifications"
+    );
     return fail(res, err, 500);
   }
 };
@@ -39,7 +48,12 @@ export const markNotificationRead = async (req: AuthRequest, res: Response) => {
     const notification = await prisma.notification.findUnique({
       where: { id },
     });
+
     if (!notification || notification.userId !== userId) {
+      logger.warn(
+        { userId, id },
+        "Notification not found or unauthorized access"
+      );
       return fail(res, new Error("Notification not found"), 404);
     }
 
@@ -48,9 +62,13 @@ export const markNotificationRead = async (req: AuthRequest, res: Response) => {
       data: { isRead: true },
     });
 
+    logger.debug({ userId, id }, "Notification marked as read");
     return ok(res, "Notification marked as read", updated);
   } catch (err) {
-    logger.error({ err }, "Failed to mark notification as read");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to mark notification as read"
+    );
     return fail(res, err, 500);
   }
 };
@@ -70,11 +88,18 @@ export const markAllNotificationsRead = async (
       data: { isRead: true },
     });
 
+    logger.debug(
+      { userId, updatedCount: updated.count },
+      "All notifications marked as read"
+    );
     return ok(res, "All notifications marked as read", {
       updatedCount: updated.count,
     });
   } catch (err) {
-    logger.error({ err }, "Failed to mark all notifications as read");
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to mark all notifications as read"
+    );
     return fail(res, err, 500);
   }
 };

@@ -3,6 +3,7 @@ import prisma from "../prisma/client";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { ok, fail } from "../utils/response";
 import { json2csv } from "json-2-csv";
+import { logger } from "../utils/logger";
 
 export const getAuditLogs = async (req: AuthRequest, res: Response) => {
   try {
@@ -32,8 +33,23 @@ export const getAuditLogs = async (req: AuthRequest, res: Response) => {
       prisma.auditLog.count(),
     ]);
 
+    logger.debug(
+      {
+        userId: req.user!.userId,
+        page,
+        limit,
+        sort,
+        fetched: logs.length,
+        total,
+      },
+      "Successfully fetched audit logs"
+    );
     return ok(res, "Successfully fetched audit logs", { logs, total });
-  } catch (err: unknown) {
+  } catch (err) {
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to fetch audit logs"
+    );
     return fail(res, err, 400);
   }
 };
@@ -75,6 +91,13 @@ export const exportAuditLogs = async (req: AuthRequest, res: Response) => {
       },
     });
 
+    if (logs.length === 0) {
+      logger.warn(
+        { userId: req.user!.userId, range, from, to },
+        "No audit logs found for export"
+      );
+    }
+
     const csvData = logs.map((log) => ({
       id: log.id,
       action: log.action,
@@ -104,8 +127,24 @@ export const exportAuditLogs = async (req: AuthRequest, res: Response) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
 
+    logger.info(
+      {
+        userId: req.user!.userId,
+        exported: logs.length,
+        sort,
+        range,
+        from,
+        to,
+      },
+      "Audit logs exported successfully"
+    );
+
     res.status(200).send(csv);
   } catch (err) {
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to exporting audit logs"
+    );
     return fail(res, err, 400);
   }
 };
