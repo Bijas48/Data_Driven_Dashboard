@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { getSoftDeletedData,deleteHardAllData,deleteHardDeletedDataById } from "../controllers/deleted.controller";
+import {
+  getSoftDeletedData,
+  deleteHardAllData,
+  deleteHardDeletedDataById,
+  restoreDeletedDataById,
+  restoreAllDeletedData,
+} from "../controllers/deleted.controller";
 import { requireAuth } from "../middleware/auth.middleware";
 import { requireRole } from "../middleware/role.middleware";
 
@@ -20,6 +26,20 @@ router.delete(
   requireAuth,
   requireRole("SUPER_ADMIN"),
   deleteHardDeletedDataById
+);
+
+router.post(
+  "/restore/:type/:id",
+  requireAuth,
+  requireRole("SUPER_ADMIN"),
+  restoreDeletedDataById
+);
+
+router.post(
+  "/restore-all",
+  requireAuth,
+  requireRole("SUPER_ADMIN"),
+  restoreAllDeletedData
 );
 
 export default router;

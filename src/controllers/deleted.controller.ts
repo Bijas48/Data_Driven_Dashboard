@@ -1,10 +1,24 @@
-// src/controllers/deleted.controller.ts
 import { Response } from "express";
 import prisma from "../prisma/client";
 import { ok, fail } from "../utils/response";
 import { logger } from "../utils/logger";
 import { audit } from "../services/audit.service";
 import { AuthRequest } from "../middleware/auth.middleware";
+
+const DELETED_ACCOUNT_EMAIL = "deleted_account@upi.edu"; // email tombstone user
+let DELETED_ACCOUNT_ID: number | null = null;
+
+// helper untuk lazy load id tombstone user
+async function getDeletedAccountId() {
+  if (DELETED_ACCOUNT_ID) return DELETED_ACCOUNT_ID;
+  const tombstone = await prisma.user.findUnique({
+    where: { email: DELETED_ACCOUNT_EMAIL },
+    select: { id: true },
+  });
+  if (!tombstone) throw new Error("Deleted account user not found");
+  DELETED_ACCOUNT_ID = tombstone.id;
+  return DELETED_ACCOUNT_ID;
+}
 
 export const getSoftDeletedData = async (req: AuthRequest, res: Response) => {
   try {
@@ -74,9 +88,38 @@ export const getSoftDeletedData = async (req: AuthRequest, res: Response) => {
 
 export const deleteHardAllData = async (req: AuthRequest, res: Response) => {
   try {
-    const deletedUsers = await prisma.user.deleteMany({
-      where: { deletedAt: { not: null } },
+    const tombstoneId = await getDeletedAccountId();
+
+    // ambil semua user soft-deleted (kecuali tombstone user)
+    const usersToDelete = await prisma.user.findMany({
+      where: {
+        deletedAt: { not: null },
+        email: { not: DELETED_ACCOUNT_EMAIL },
+      },
+      select: { id: true },
     });
+
+    for (const u of usersToDelete) {
+      await prisma.$transaction([
+        prisma.response.updateMany({
+          where: { submittedById: u.id },
+          data: { submittedById: tombstoneId },
+        }),
+        prisma.response.updateMany({
+          where: { reviewedById: u.id },
+          data: { reviewedById: tombstoneId },
+        }),
+        prisma.notification.updateMany({
+          where: { userId: u.id },
+          data: { userId: tombstoneId },
+        }),
+        prisma.auditLog.updateMany({
+          where: { userId: u.id },
+          data: { userId: tombstoneId },
+        }),
+        prisma.user.delete({ where: { id: u.id } }),
+      ]);
+    }
 
     const deletedForms = await prisma.form.deleteMany({
       where: { deletedAt: { not: null } },
@@ -87,7 +130,7 @@ export const deleteHardAllData = async (req: AuthRequest, res: Response) => {
     });
 
     await audit(req.user!.userId, "HARD_DELETE_ALL", "System", "-", null, {
-      usersDeleted: deletedUsers.count,
+      usersDeleted: usersToDelete.length,
       formsDeleted: deletedForms.count,
       responsesDeleted: deletedResponses.count,
     });
@@ -95,7 +138,7 @@ export const deleteHardAllData = async (req: AuthRequest, res: Response) => {
     logger.info(
       {
         userId: req.user!.userId,
-        usersDeleted: deletedUsers.count,
+        usersDeleted: usersToDelete.length,
         formsDeleted: deletedForms.count,
         responsesDeleted: deletedResponses.count,
       },
@@ -103,7 +146,7 @@ export const deleteHardAllData = async (req: AuthRequest, res: Response) => {
     );
 
     return ok(res, "Hard delete successful", {
-      usersDeleted: deletedUsers.count,
+      usersDeleted: usersToDelete.length,
       formsDeleted: deletedForms.count,
       responsesDeleted: deletedResponses.count,
     });
@@ -128,6 +171,28 @@ export const deleteHardDeletedDataById = async (
 
     switch (type) {
       case "user":
+        const tombstoneId = await getDeletedAccountId();
+        const userId = Number(id);
+
+        await prisma.$transaction([
+          prisma.response.updateMany({
+            where: { submittedById: userId },
+            data: { submittedById: tombstoneId },
+          }),
+          prisma.response.updateMany({
+            where: { reviewedById: userId },
+            data: { reviewedById: tombstoneId },
+          }),
+          prisma.notification.updateMany({
+            where: { userId },
+            data: { userId: tombstoneId },
+          }),
+          prisma.auditLog.updateMany({
+            where: { userId },
+            data: { userId: tombstoneId },
+          }),
+        ]);
+
         result = await prisma.user.deleteMany({
           where: { id: Number(id), deletedAt: { not: null } },
         });
@@ -174,6 +239,140 @@ export const deleteHardDeletedDataById = async (
     logger.error(
       { userId: req.user!.userId, err, type, id },
       "Failed to hard deleting data by ID"
+    );
+    return fail(res, err, 500);
+  }
+};
+
+export const restoreDeletedDataById = async (
+  req: AuthRequest,
+  res: Response
+) => {
+  const { type, id } = req.params;
+
+  try {
+    let result;
+    let actionName: string;
+
+    switch (type) {
+      case "user":
+        result = await prisma.user.updateMany({
+          where: { id: Number(id), deletedAt: { not: null } },
+          data: { deletedAt: null },
+        });
+        actionName = "RESTORE_USER_BY_ID";
+        break;
+      case "form":
+        result = await prisma.form.updateMany({
+          where: { id: Number(id), deletedAt: { not: null } },
+          data: { deletedAt: null },
+        });
+        actionName = "RESTORE_FORM_BY_ID";
+        break;
+      case "response":
+        result = await prisma.response.updateMany({
+          where: { id: Number(id), deletedAt: { not: null } },
+          data: { deletedAt: null },
+        });
+        actionName = "RESTORE_RESPONSE_BY_ID";
+        break;
+      default:
+        logger.warn({ type }, "Invalid type parameter for restore by ID");
+        return fail(res, new Error("Invalid type parameter"), 400);
+    }
+
+    if (result.count === 0) {
+      logger.warn(
+        { userId: req.user!.userId, type, id },
+        "Data not found or not soft-deleted"
+      );
+      return fail(res, new Error("Data not found or not soft-deleted"), 404);
+    }
+
+    await audit(req.user!.userId, actionName, type, id, null, {
+      restoredCount: result.count,
+    });
+
+    logger.info(
+      { userId: req.user!.userId, type, id },
+      `Restore successful for ${type} with id ${id}`
+    );
+
+    return ok(res, `Restore successful for ${type} with id ${id}`, {
+      restoredCount: result.count,
+    });
+  } catch (err) {
+    logger.error(
+      { userId: req.user!.userId, err, type, id },
+      "Failed to restore data by ID"
+    );
+    return fail(res, err, 500);
+  }
+};
+
+export const restoreAllDeletedData = async (
+  req: AuthRequest,
+  res: Response
+) => {
+  try {
+    const tombstoneId = await getDeletedAccountId();
+
+    // restore semua user yang soft-deleted kecuali tombstone
+    const usersToRestore = await prisma.user.findMany({
+      where: {
+        deletedAt: { not: null },
+        email: { not: DELETED_ACCOUNT_EMAIL },
+      },
+      select: { id: true },
+    });
+
+    const restoredUsersCount = usersToRestore.length;
+
+    // lakukan restore user
+    for (const u of usersToRestore) {
+      await prisma.user.update({
+        where: { id: u.id },
+        data: { deletedAt: null },
+      });
+    }
+
+    // restore semua form
+    const restoredForms = await prisma.form.updateMany({
+      where: { deletedAt: { not: null } },
+      data: { deletedAt: null },
+    });
+
+    // restore semua response
+    const restoredResponses = await prisma.response.updateMany({
+      where: { deletedAt: { not: null } },
+      data: { deletedAt: null },
+    });
+
+    await audit(req.user!.userId, "RESTORE_ALL", "System", "-", null, {
+      usersRestored: restoredUsersCount,
+      formsRestored: restoredForms.count,
+      responsesRestored: restoredResponses.count,
+    });
+
+    logger.info(
+      {
+        userId: req.user!.userId,
+        usersRestored: restoredUsersCount,
+        formsRestored: restoredForms.count,
+        responsesRestored: restoredResponses.count,
+      },
+      "Restore all soft-deleted data successful"
+    );
+
+    return ok(res, "Restore all successful", {
+      usersRestored: restoredUsersCount,
+      formsRestored: restoredForms.count,
+      responsesRestored: restoredResponses.count,
+    });
+  } catch (err) {
+    logger.error(
+      { userId: req.user!.userId, err },
+      "Failed to restore all soft-deleted data"
     );
     return fail(res, err, 500);
   }

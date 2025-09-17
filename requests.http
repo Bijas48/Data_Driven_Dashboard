@@ -1,4 +1,4 @@
-@TOKEN_ADMIN = 
+@TOKEN_ADMIN = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjMsInJvbGUiOiJTVVBFUl9BRE1JTiIsInByb2RpIjoiUFNUSSIsImlhdCI6MTc1ODEzMzQ0MiwiZXhwIjoxNzU4MTM3MDQyfQ.YKDkUSoxIfAVIYf8b-FQHgQrlCfeZ7EWLv2SvLb1GHE
 @TOKEN_OPERATOR = 
 
 ### Cek Kondisi Database
@@ -268,3 +268,35 @@ Authorization: Bearer {{TOKEN_ADMIN}}
 ### Get Deleted Data
 GET http://localhost:5000/api/v1/deleted
 Authorization: Bearer {{TOKEN_ADMIN}}
+
+
+### Get all soft-deleted data (users, forms, responses)
+GET http://localhost:5000/api/v1/deleted
+Authorization: Bearer {{TOKEN_ADMIN}}
+Content-Type: application/json
+
+###
+
+### Hard delete all soft-deleted data
+DELETE http://localhost:5000/api/v1/deleted/hard-delete
+Authorization: Bearer {{TOKEN_ADMIN}}
+Content-Type: application/json
+
+###
+
+### Hard delete specific soft-deleted data by ID
+# type bisa: user | form | response
+# contoh: hapus user dengan id=5
+DELETE http://localhost:5000/api/v1/deleted/hard-delete/user/5
+Authorization: Bearer {{TOKEN_ADMIN}}
+Content-Type: application/json
+
+# contoh: hapus form dengan id=10
+DELETE http://localhost:5000/api/v1/deleted/hard-delete/form/10
+Authorization: Bearer {{TOKEN_ADMIN}}
+Content-Type: application/json
+
+# contoh: hapus response dengan id=15
+DELETE http://localhost:5000/api/v1/deleted/hard-delete/response/15
+Authorization: Bearer {{TOKEN_ADMIN}}
+Content-Type: application/json

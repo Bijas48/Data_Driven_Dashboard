@@ -170,25 +170,6 @@ export const softDeleteForm = async (req: AuthRequest, res: Response) => {
   }
 };
 
-// restore
-export const restoreForm = async (req: AuthRequest, res: Response) => {
-  try {
-    const { id } = req.params;
-    const form = await prisma.form.update({
-      where: { id: Number(id) },
-      data: { deletedAt: null, isActive: true },
-    });
-
-    await audit(req.user!.userId, "RESTORE_FORM", "Form", id, null, form);
-
-    logger.info({ userId: req.user!.userId, id }, "Form restored");
-    return ok(res, "Form restored successfully", form);
-  } catch (err) {
-    logger.error({ userId: req.user!.userId, err }, "Failed to restore form");
-    return fail(res, err);
-  }
-};
-
 // get deleted
 export const getDeletedForms = async (req: AuthRequest, res: Response) => {
   try {

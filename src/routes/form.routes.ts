@@ -7,7 +7,6 @@ import {
   getFormById,
   updateForm,
   softDeleteForm,
-  restoreForm,
   getDeletedForms,
 } from "../controllers/form.controller";
 
@@ -35,13 +34,5 @@ router.put("/:id", requireAuth, requireRole("SUPER_ADMIN"), updateForm);
 
 // soft delete form (SUPER_ADMIN only)
 router.delete("/:id", requireAuth, requireRole("SUPER_ADMIN"), softDeleteForm);
-
-// restore form (SUPER_ADMIN only)
-router.patch(
-  "/:id/restore",
-  requireAuth,
-  requireRole("SUPER_ADMIN"),
-  restoreForm
-);
 
 export default router;

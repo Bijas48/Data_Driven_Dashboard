@@ -13,7 +13,30 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("🌱 Seeding database...");
 
-  // === 1. USERS ===
+  const cronUser = await prisma.user.upsert({
+    where: { email: "cron@upi.edu" },
+    update: {},
+    create: {
+      email: "cron@upi.edu",
+      username: "CRON",
+      password: await bcrypt.hash("admin123", 10),
+      role: "SUPER_ADMIN",
+      prodi: ProgramStudi.PSTI, // bisa diisi prodi dummy
+    },
+  });
+
+  const deletedUser = await prisma.user.upsert({
+    where: { email: "deleted_account@upi.edu" },
+    update: {},
+    create: {
+      email: "deleted_account@upi.edu",
+      username: "DELETED_ACCOUNT",
+      password: await bcrypt.hash("admin123", 10),
+      role: "SUPER_ADMIN", // atau OPERATOR, bebas. Saran: SUPER_ADMIN biar gak terkunci
+      prodi: ProgramStudi.PSTI,
+    },
+  });
+
   const admin = await prisma.user.create({
     data: {
       email: "admin@upi.edu",
@@ -42,7 +65,6 @@ async function main() {
     },
   });
 
-  // === 2. FORM + FIELD + TARGET ===
   const formIKU2 = await prisma.form.create({
     data: {
       title: "IKU 1 - Mahasiswa Mendapat Pengalaman di Luar Kampus",
@@ -72,7 +94,6 @@ async function main() {
     include: { fields: true, targets: true },
   });
 
-  // === 3. RESPONSE (Operator submit data) ===
   const response = await prisma.response.create({
     data: {
       formId: formIKU2.id,
@@ -104,7 +125,6 @@ async function main() {
     });
   }
 
-  // === 4. ADMIN Review (ubah status jadi REJECTED) ===
   const reviewed = await prisma.response.update({
     where: { id: response.id },
     data: {
@@ -115,7 +135,6 @@ async function main() {
     },
   });
 
-  // === 5. Notification ke Operator ===
   await prisma.notification.create({
     data: {
       userId: operatorPSTI.id,
