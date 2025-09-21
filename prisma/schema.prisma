@@ -42,6 +42,11 @@ enum Triwulan {
   Q4
 }
 
+enum TargetType {
+  NUMERIC
+  QUALITATIVE
+}
+
 model User {
   id       Int          @id @default(autoincrement())
   email    String       @unique
@@ -70,6 +75,8 @@ model Form {
 
   denominator Float?
 
+  chart ChartConfig[]
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @default(now()) @updatedAt
   deletedAt DateTime?
@@ -83,6 +90,8 @@ model Field {
   type     FieldType
   options  Json?
   required Boolean   @default(false)
+
+  target Target[]
 }
 
 model Target {
@@ -90,9 +99,13 @@ model Target {
   formId Int
   form   Form @relation(fields: [formId], references: [id])
 
+  fieldId Int?
+  field   Field? @relation(fields: [fieldId], references: [id])
+
   valueNumber Float?
   valueString String?
   satuan      String?
+  type        TargetType @default(NUMERIC)
 
   createdAt DateTime @default(now())
 }
@@ -160,4 +173,18 @@ model Notification {
   responseId Int?
   response   Response? @relation(fields: [responseId], references: [id])
   createdAt  DateTime  @default(now())
+}
+
+model ChartConfig {
+  id          Int       @id @default(autoincrement())
+  formId      Int
+  form        Form      @relation(fields: [formId], references: [id])
+  type        String // "gauge" | "bar" | "line" | "pie" | "column"
+  title       String
+  priority    Int       @default(0)
+  highlighted Boolean   @default(false)
+  meta        Json? // optional: penyimpanan konfigurasi tambahan (group by field, aggregation, etc)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
 }

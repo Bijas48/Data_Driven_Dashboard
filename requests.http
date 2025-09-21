@@ -1,13 +1,7 @@
-@TOKEN_ADMIN = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjMsInJvbGUiOiJTVVBFUl9BRE1JTiIsInByb2RpIjoiUFNUSSIsImlhdCI6MTc1ODEzMzQ0MiwiZXhwIjoxNzU4MTM3MDQyfQ.YKDkUSoxIfAVIYf8b-FQHgQrlCfeZ7EWLv2SvLb1GHE
-@TOKEN_OPERATOR = 
+@TOKEN_ADMIN = 
+@TOKEN_OPERATOR =
 
-### Cek Kondisi Database
-GET http://localhost:5000/healthz
-
-### Cek Kondisi Database
-GET http://localhost:5000/readyz
-
-### Login dengan email
+### Login SUPER_ADMIN
 POST http://localhost:5000/api/v1/auth/login
 Content-Type: application/json
 
@@ -16,95 +10,42 @@ Content-Type: application/json
   "password": "admin123"
 }
 
-### Get Periods
-GET http://localhost:5000/api/v1/period
+### Login OPERATOR
+POST http://localhost:5000/api/v1/auth/login
 Content-Type: application/json
-Authorization: Bearer {{TOKEN_ADMIN}}
 
-### Create New Period
+{
+  "email": "op_psti@upi.edu",
+  "password": "operator123"
+}
+
+### Create New Period (SUPER_ADMIN)
 POST http://localhost:5000/api/v1/period
 Content-Type: application/json
 Authorization: Bearer {{TOKEN_ADMIN}}
 
 {
   "year": 2025,
-  "triwulan": "Q2",
+  "triwulan": "Q1",
   "isActive": true
 }
 
-### Update Period
-PUT http://localhost:5000/api/v1/period/2
-Content-Type: application/json
+### Get All Periods
+GET http://localhost:5000/api/v1/period
 Authorization: Bearer {{TOKEN_ADMIN}}
 
-{
-  "year": 2025,
-  "triwulan": "Q2",
-  "isActive": false
-}
-
-### Get Active Periods
-GET http://localhost:5000/api/v1/period/active
-Content-Type: application/json
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-### Buat Operator Baru
-POST http://localhost:5000/api/v1/admin/users
-Content-Type: application/json
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-{
-  "email": "op_tes@upi.edu",
-  "username": "op_tes",
-  "password": "operator123",
-  "prodi": "PGPAUD"
-}
-
-### Buat Operator Baru
-POST http://localhost:5000/api/v1/admin/users
-Content-Type: application/json
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-{
-  "email": "systeminternal@upi.edu",
-  "username": "system_internal",
-  "password": "system_internal",
-  "prodi": "PSTI",
-  "role": "SUPER_ADMIN"
-}
-
-### Buat Form Baru (SUPER_ADMIN)
+### Buat Form Baru (Target Numeric → Tracer Study)
 POST http://localhost:5000/api/v1/forms
 Content-Type: application/json
 Authorization: Bearer {{TOKEN_ADMIN}}
 
 {
   "title": "Tracer Study MBKM 2025",
+  "denominator": 1000,
   "fields": [
     {
       "label": "Nama Mahasiswa",
       "type": "TEXT",
-      "required": true
-    },
-    {
-      "label": "NIM",
-      "type": "TEXT",
-      "required": true
-    },
-    {
-      "label": "Jenis Kegiatan",
-      "type": "SELECT",
-      "required": true,
-      "options": ["Magang", "Pertukaran", "Studi Independen"]
-    },
-    {
-      "label": "Tanggal Mulai",
-      "type": "DATE",
-      "required": true
-    },
-    {
-      "label": "Tanggal Selesai",
-      "type": "DATE",
       "required": true
     }
   ],
@@ -116,113 +57,22 @@ Authorization: Bearer {{TOKEN_ADMIN}}
   ]
 }
 
-### Ambil Semua Form
-GET http://localhost:5000/api/v1/forms
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-### Get Form by ID
-GET http://localhost:5000/api/v1/forms/2
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-### Update Form
-PUT http://localhost:5000/api/v1/forms/2
-Content-Type: application/json
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-{
-  "title": "Tracer Study MBKM 2025 (Revisi)",
-  "fields": [
-    {
-      "label": "Nama Mahasiswa",
-      "type": "TEXT",
-      "required": true
-    },
-    {
-      "label": "NIM",
-      "type": "TEXT",
-      "required": true
-    },
-    {
-      "label": "Jenis Kegiatan",
-      "type": "SELECT",
-      "required": true,
-      "options": ["Magang", "Pertukaran", "Studi Independen", "KKN"]
-    }
-  ],
-  "targets": [
-    {
-      "valueNumber": 100,
-      "satuan": "Mahasiswa"
-    }
-  ]
-}
-
-### Soft Delete Form
-DELETE http://localhost:5000/api/v1/forms/2
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-
-### Restore Form
-PATCH http://localhost:5000/api/v1/forms/2/restore
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-### Get Deleted Forms (Recycle Bin)
-GET http://localhost:5000/api/v1/forms/deleted
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-### Login Operator
-POST http://localhost:5000/api/v1/auth/login
-Content-Type: application/json
-
-{
-  "email": "op_tes@upi.edu",
-  "password": "operator123"
-}
-
-### Submit Response
+### Submit Response (Operator → Tracer Study)
 POST http://localhost:5000/api/v1/responses
 Content-Type: application/json
 Authorization: Bearer {{TOKEN_OPERATOR}}
 
 {
-  "formId": 2,
-  "prodi": "PGPAUD",
+  "formId": 1,
+  "periodId": 1,
+  "prodi": "PSTI",
   "data": {
-    "NamaMahasiswa": "Andi Wijaya",
-    "NIM": "202101111",
-    "JenisKegiatan": "Pertukaran",
-    "TanggalMulai": "2025-02-01",
-    "TanggalSelesai": "2025-07-30"
+    "1": "Andi Wijaya"
   }
 }
 
-### Review Response - REJECTED
-POST http://localhost:5000/api/v1/responses/2/review
-Content-Type: application/json
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-{
-  "status": "REJECTED",
-  "reviewNote": "Data kurang lengkap"
-}
-
-### Edit & Resubmit Response
-PUT http://localhost:5000/api/v1/responses/2
-Content-Type: application/json
-Authorization: Bearer {{TOKEN_OPERATOR}}
-
-{
-  "data": {
-    "NamaMahasiswa": "Andi Wijaya",
-    "NIM": "202101111",
-    "JenisKegiatan": "Pertukaran",
-    "TanggalMulai": "2025-02-01",
-    "TanggalSelesai": "2025-08-15"
-  }
-}
-
-### Review Response - ACCEPTED
-POST http://localhost:5000/api/v1/responses/3/review
+### Review Response → ACCEPTED (Admin, Tracer Study)
+POST http://localhost:5000/api/v1/responses/1/review
 Content-Type: application/json
 Authorization: Bearer {{TOKEN_ADMIN}}
 
@@ -230,73 +80,89 @@ Authorization: Bearer {{TOKEN_ADMIN}}
   "status": "ACCEPTED"
 }
 
-### Get Response Detail with Revision
-GET http://localhost:5000/api/v1/responses/2
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-### Get Response by Form
-GET http://localhost:5000/api/v1/responses/form/1
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-### Get all notifications for logged-in user
-GET http://localhost:5000/api/v1/notifications
-Authorization: Bearer {{TOKEN_ADMIN}}
-Accept: application/json
-
-### Mark a single notification as read (ganti :id sesuai notification.id)
-POST http://localhost:5000/api/v1/notifications/6/read
-Authorization: Bearer {{TOKEN_ADMIN}}
+### Create Chart Config untuk Tracer Study
+POST http://localhost:5000/api/v1/charts
 Content-Type: application/json
-
-### Mark all notifications as read
-POST http://localhost:5000/api/v1/notifications/read-all
 Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "formId": 1,
+  "type": "GAUGE",
+  "title": "Progress Tracer Study 2025",
+  "priority": 1,
+  "highlighted": true
+}
+
+### Buat Form Baru (Target Qualitative → IKU 26)
+POST http://localhost:5000/api/v1/forms
 Content-Type: application/json
-
-### Subscribe to notifications via SSE (replace {{auth_token}} with real JWT)
-GET http://localhost:5000/api/v1/notifications/stream?token={{TOKEN_ADMIN}}
-Accept: text/event-stream
-
-### Soft Delete Response
-DELETE http://localhost:5000/api/v1/responses/2
 Authorization: Bearer {{TOKEN_ADMIN}}
 
-### Restore Response
-POST http://localhost:5000/api/v1/responses/2/restore
+{
+  "title": "IKU 26 - Predikat Akuntabilitas Kinerja Instansi Pemerintah (AKIP)",
+  "fields": [
+    {
+      "label": "Predikat AKIP",
+      "type": "SELECT",
+      "options": ["A", "BB", "BA", "B", "CC", "C", "D", "AA"],
+      "required": true
+    }
+  ],
+  "targets": [
+    {
+      "fieldId": 2,
+      "valueString": "AA",
+      "satuan": "Predikat",
+      "type": "QUALITATIVE"
+    }
+  ]
+}
+
+### Get Detail Form by ID
+GET http://localhost:5000/api/v1/forms/2
 Authorization: Bearer {{TOKEN_ADMIN}}
 
-### Get Deleted Data
-GET http://localhost:5000/api/v1/deleted
-Authorization: Bearer {{TOKEN_ADMIN}}
-
-
-### Get all soft-deleted data (users, forms, responses)
-GET http://localhost:5000/api/v1/deleted
-Authorization: Bearer {{TOKEN_ADMIN}}
+### Submit Response (Operator → IKU 26, isi fieldId:2 → "AA")
+POST http://localhost:5000/api/v1/responses
 Content-Type: application/json
+Authorization: Bearer {{TOKEN_OPERATOR}}
 
-###
+{
+  "formId": 2,
+  "periodId": 1,
+  "prodi": "PSTI",
+  "data": {
+    "2": "AA"
+  }
+}
 
-### Hard delete all soft-deleted data
-DELETE http://localhost:5000/api/v1/deleted/hard-delete
-Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Review Response → ACCEPTED (Admin, IKU 26)
+POST http://localhost:5000/api/v1/responses/2/review
 Content-Type: application/json
-
-###
-
-### Hard delete specific soft-deleted data by ID
-# type bisa: user | form | response
-# contoh: hapus user dengan id=5
-DELETE http://localhost:5000/api/v1/deleted/hard-delete/user/5
 Authorization: Bearer {{TOKEN_ADMIN}}
-Content-Type: application/json
 
-# contoh: hapus form dengan id=10
-DELETE http://localhost:5000/api/v1/deleted/hard-delete/form/10
-Authorization: Bearer {{TOKEN_ADMIN}}
-Content-Type: application/json
+{
+  "status": "ACCEPTED"
+}
 
-# contoh: hapus response dengan id=15
-DELETE http://localhost:5000/api/v1/deleted/hard-delete/response/15
-Authorization: Bearer {{TOKEN_ADMIN}}
+### Create Chart Config untuk IKU 26
+POST http://localhost:5000/api/v1/charts
 Content-Type: application/json
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+{
+  "formId": 2,
+  "type": "GAUGE",
+  "title": "IKU TESTING",
+  "priority": 2,
+  "highlighted": true
+}
+
+### Get Dashboard Data (Tracer Study + IKU 26)
+GET http://localhost:5000/api/v1/chart/dashboard
+Authorization: Bearer {{TOKEN_ADMIN}}
+
+### Get Form by ID
+GET http://localhost:5000/api/v1/forms/2
+Authorization: Bearer {{TOKEN_ADMIN}}

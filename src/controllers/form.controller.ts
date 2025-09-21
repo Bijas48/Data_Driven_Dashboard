@@ -2,32 +2,10 @@ import { Response } from "express";
 import prisma from "../prisma/client";
 import { audit } from "../services/audit.service";
 import { AuthRequest } from "../middleware/auth.middleware";
-import { z } from "zod";
 import { ok, fail } from "../utils/response";
 import { logger } from "../utils/logger";
-
-const createFormSchema = z.object({
-  title: z.string().min(1),
-  isActive: z.boolean().optional(),
-  denominator: z.number().optional(),
-  fields: z.array(
-    z.object({
-      label: z.string(),
-      type: z.string(),
-      options: z.any().optional(),
-      required: z.boolean().optional(),
-    })
-  ),
-  targets: z
-    .array(
-      z.object({
-        valueNumber: z.number().optional(),
-        valueString: z.string().optional(),
-        satuan: z.string().optional(),
-      })
-    )
-    .optional(),
-});
+import { FieldType } from "../../generated/prisma";
+import { createFormSchema, updateFormSchema } from "../utils/validators";
 
 // create form
 export const createForm = async (req: AuthRequest, res: Response) => {
@@ -36,30 +14,72 @@ export const createForm = async (req: AuthRequest, res: Response) => {
 
     const parsed = createFormSchema.parse(req.body);
 
-    const result = await prisma.form.create({
-      data: {
-        title: parsed.title,
-        isActive: parsed.isActive ?? true,
-        denominator: parsed.denominator ?? null,
-        fields: { create: parsed.fields as any },
-        targets: { create: parsed.targets ?? ([] as any) },
-      },
-      include: { fields: true, targets: true },
+    const result = await prisma.$transaction(async (prisma) => {
+      // 1. Buat Form
+      const form = await prisma.form.create({
+        data: {
+          title: parsed.title,
+          isActive: parsed.isActive ?? true,
+          denominator: parsed.denominator ?? null,
+        },
+      });
+
+      // 2. Buat Fields satu per satu supaya bisa dapat ID
+      const fields = await Promise.all(
+        parsed.fields.map((field) =>
+          prisma.field.create({
+            data: {
+              formId: form.id,
+              label: field.label,
+              type: field.type as FieldType,
+              options: field.options ?? null,
+              required: field.required ?? false,
+            },
+          })
+        )
+      );
+
+      // 3. Pemetaan index → fieldId DB
+      const fieldIdMap = fields.map((f, index) => ({
+        index,
+        id: f.id,
+      }));
+
+      // 4. Buat Targets (mapping index ke id field DB)
+      const targets =
+        parsed.targets && parsed.targets.length > 0
+          ? await prisma.target.createMany({
+              data: parsed.targets.map((t) => ({
+                formId: form.id,
+                fieldId:
+                  t.type === "QUALITATIVE" && t.fieldId != null
+                    ? fieldIdMap.find((m) => m.index === t.fieldId)?.id ?? null
+                    : null,
+                valueNumber: t.type === "NUMERIC" ? t.valueNumber : null,
+                valueString: t.type === "QUALITATIVE" ? t.valueString : null,
+                satuan: t.satuan ?? null,
+                type: t.type,
+              })),
+            })
+          : null;
+
+      return { form, fields, targets };
     });
+
     await audit(
       req.user!.userId,
       "CREATE_FORM",
       "Form",
-      String(result.id),
+      String(result.form.id),
       null,
-      result
+      result.form
     );
 
     logger.info(
-      { userId: req.user!.userId, formId: result.id },
+      { userId: req.user!.userId, formId: result.form.id },
       "Form created successfully"
     );
-    return ok(res, "Form created successfully", result, 201);
+    return ok(res, "Form created successfully", result.form, 201);
   } catch (err) {
     logger.error({ userId: req.user!.userId, err }, "Failed to create form");
     return fail(res, err);
@@ -112,23 +132,58 @@ export const getFormById = async (req: AuthRequest, res: Response) => {
 export const updateForm = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const updateSchema = createFormSchema.partial();
-    const parsed = updateSchema.parse(req.body);
+    const parsed = updateFormSchema.parse(req.body);
 
-    const form = await prisma.form.update({
-      where: { id: Number(id) },
-      data: {
-        title: parsed.title,
-        isActive: parsed.isActive,
-        denominator: parsed.denominator,
-        fields: parsed.fields
-          ? { deleteMany: {}, create: parsed.fields as any }
-          : undefined,
-        targets: parsed.targets
-          ? { deleteMany: {}, create: parsed.targets as any }
-          : undefined,
-      },
-      include: { fields: true, targets: true },
+    // Hapus semua fields & targets lama lalu buat ulang (supaya mapping tetap valid)
+    const form = await prisma.$transaction(async (prisma) => {
+      await prisma.field.deleteMany({ where: { formId: Number(id) } });
+      await prisma.target.deleteMany({ where: { formId: Number(id) } });
+
+      const updatedForm = await prisma.form.update({
+        where: { id: Number(id) },
+        data: {
+          title: parsed.title,
+          isActive: parsed.isActive,
+          denominator: parsed.denominator,
+        },
+      });
+
+      const fields = await Promise.all(
+        (parsed.fields ?? []).map((field) =>
+          prisma.field.create({
+            data: {
+              formId: updatedForm.id,
+              label: field.label,
+              type: field.type as FieldType,
+              options: field.options ?? null,
+              required: field.required ?? false,
+            },
+          })
+        )
+      );
+
+      const fieldIdMap = fields.map((f, index) => ({
+        index,
+        id: f.id,
+      }));
+
+      if (parsed.targets && parsed.targets.length > 0) {
+        await prisma.target.createMany({
+          data: parsed.targets.map((t) => ({
+            formId: updatedForm.id,
+            fieldId:
+              t.type === "QUALITATIVE" && t.fieldId != null
+                ? fieldIdMap.find((m) => m.index === t.fieldId)?.id ?? null
+                : null,
+            valueNumber: t.type === "NUMERIC" ? t.valueNumber : null,
+            valueString: t.type === "QUALITATIVE" ? t.valueString : null,
+            satuan: t.satuan ?? null,
+            type: t.type,
+          })),
+        });
+      }
+
+      return updatedForm;
     });
 
     await audit(

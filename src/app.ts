@@ -18,6 +18,9 @@ import responseRoutes from "./routes/response.routes";
 import deletedRoutes from "./routes/deleted.routes";
 import notificationRoutes from "./routes/notification.routes";
 import auditRoutes from "./routes/audit.routes";
+import chartRoutes from "./routes/chart.routes";
+import dashboardRoutes from "./routes/dashboard.routes";
+
 import { httpLogger } from "./middleware/logger.middleware";
 import prisma from "./prisma/client";
 
@@ -43,7 +46,10 @@ app.use(hpp());
 
 // compress responses
 app.use((req, res, next) => {
-  if (req.originalUrl.includes("/api/v1/notifications/stream")) {
+  if (
+    req.originalUrl.includes("/api/v1/notifications/stream") ||
+    req.originalUrl.includes("/api/v1/dashboard/stream")
+  ) {
     return next(); // skip compression untuk SSE
   }
   return compression()(req, res, next);
@@ -70,7 +76,10 @@ const limiter = rateLimit({
 });
 
 app.use((req, res, next) => {
-  if (req.originalUrl.includes("/api/v1/notifications/stream")) {
+  if (
+    req.originalUrl.includes("/api/v1/notifications/stream") ||
+    req.originalUrl.includes("/api/v1/dashboard/stream")
+  ) {
     return next(); // jangan limit SSE
   }
   return limiter(req, res, next);
@@ -109,6 +118,8 @@ app.use("/api/v1/responses", responseRoutes);
 app.use("/api/v1/deleted", deletedRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/audit", auditRoutes);
+app.use("/api/v1/chart", chartRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
 
 // LIVENESS: cek apakah service masih hidup (minimal query DB)
 app.get("/healthz", async (req, res) => {

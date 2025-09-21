@@ -9,6 +9,7 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { z } from "zod";
 import { ok, fail } from "../utils/response";
 import { logger } from "../utils/logger";
+import eventBus from "../utils/eventBus";
 
 type RecursiveResponse = {
   id: number;
@@ -148,9 +149,14 @@ export const submitResponse = async (req: AuthRequest, res: Response) => {
     );
 
     await notifyAllSuperAdmins(
-      `Ada data baru di IKU id ${payload.formId} dari prodi ${userProdi}`,
+      `Ada data baru di ${payload.formId} dari prodi ${userProdi}`,
       created.id
     );
+
+    eventBus.emit("chartUpdate", {
+      type: "chartUpdate",
+      formId: payload.formId,
+    });
 
     logger.info(
       { userId: req.user!.userId, responseId: created.id },
@@ -330,6 +336,13 @@ export const reviewResponse = async (req: AuthRequest, res: Response) => {
       `Response id ${id} status berubah jadi ${payload.status}`,
       id
     );
+
+    if (payload.status === "ACCEPTED") {
+      eventBus.emit("chartUpdate", {
+        type: "chartUpdate",
+        formId: updated.formId,
+      });
+    }
 
     logger.info(
       { userId: req.user!.userId, id, status: payload.status },
