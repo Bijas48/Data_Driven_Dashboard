@@ -8,7 +8,7 @@
  * ✅ Solusi:
  *  - Buat satu user khusus di tabel User, misalnya:
  *      email: system@internal
- *      username: SYSTEM
+ *      name: SYSTEM
  *      role: SUPER_ADMIN (atau role khusus sesuai kebutuhan)
  *  - Ambil id user tersebut (misal 999) dan gunakan sebagai SYSTEM_USER_ID
  *    saat memanggil audit() di bawah.

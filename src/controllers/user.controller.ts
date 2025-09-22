@@ -9,7 +9,7 @@ import { fail, ok } from "../utils/response";
 
 const createUserSchema = z.object({
   email: z.email(),
-  username: z.string().min(3),
+  name: z.string().min(3),
   password: z.string().min(6),
   prodi: z.string(), // should match ProgramStudi enum
 });
@@ -25,7 +25,7 @@ export const createOperator = async (req: AuthRequest, res: Response) => {
     const user = await prisma.user.create({
       data: {
         email: parsed.email,
-        username: parsed.username,
+        name: parsed.name,
         password: hashed,
         role: "OPERATOR",
         prodi: parsed.prodi as any,
@@ -38,7 +38,7 @@ export const createOperator = async (req: AuthRequest, res: Response) => {
       "User",
       String(user.id),
       null,
-      { email: user.email, username: user.username, role: user.role }
+      { email: user.email, name: user.name, role: user.role }
     );
 
     logger.info({ userId: req.user!.userId, id: user.id }, "Operator created");
@@ -49,7 +49,7 @@ export const createOperator = async (req: AuthRequest, res: Response) => {
       {
         id: user.id,
         email: user.email,
-        username: user.username,
+        name: user.name,
       },
       201
     );
@@ -117,7 +117,7 @@ export const restoreUser = async (req: AuthRequest, res: Response) => {
 
     return ok(res, "User restored successfully", {
       id: u.id,
-      username: u.username,
+      name: u.name,
     });
   } catch (err) {
     logger.error(
@@ -218,7 +218,7 @@ export const getAllOperators = async (req: AuthRequest, res: Response) => {
       select: {
         id: true,
         email: true,
-        username: true,
+        name: true,
         prodi: true,
         deletedAt: true,
         createdAt: true,
@@ -244,13 +244,13 @@ export const updateUser = async (req: AuthRequest, res: Response) => {
   const id = Number(req.params.id);
 
   try {
-    const { email, username, role, prodi, deletedAt } = req.body;
+    const { email, name, role, prodi, deletedAt } = req.body;
 
     const user = await prisma.user.update({
       where: { id },
       data: {
         email,
-        username,
+        name,
         role,
         prodi,
         deletedAt: deletedAt ?? null,
@@ -258,7 +258,7 @@ export const updateUser = async (req: AuthRequest, res: Response) => {
     });
 
     await audit(req.user!.userId, "UPDATE_USER", "User", String(id), null, {
-      updatedFields: { email, username, role, prodi, deletedAt },
+      updatedFields: { email, name, role, prodi, deletedAt },
     });
 
     logger.info({ userId: req.user!.userId, id }, "User updated successfully");

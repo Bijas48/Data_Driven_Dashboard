@@ -27,7 +27,7 @@ export const getSoftDeletedData = async (req: AuthRequest, res: Response) => {
       select: {
         id: true,
         email: true,
-        username: true,
+        name: true,
         role: true,
         prodi: true,
         deletedAt: true,
@@ -52,7 +52,7 @@ export const getSoftDeletedData = async (req: AuthRequest, res: Response) => {
         id: true,
         formId: true,
         submittedBy: {
-          select: { id: true, username: true, email: true },
+          select: { id: true, name: true, email: true },
         },
         createdAt: true,
         deletedAt: true,

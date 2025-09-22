@@ -22,7 +22,7 @@ export const getAuditLogs = async (req: AuthRequest, res: Response) => {
           user: {
             select: {
               id: true,
-              username: true,
+              name: true,
               email: true,
               role: true,
               prodi: true,
@@ -82,7 +82,7 @@ export const exportAuditLogs = async (req: AuthRequest, res: Response) => {
       include: {
         user: {
           select: {
-            username: true,
+            name: true,
             email: true,
             role: true,
             prodi: true,
@@ -103,7 +103,7 @@ export const exportAuditLogs = async (req: AuthRequest, res: Response) => {
       action: log.action,
       table: log.table,
       recordId: log.recordId,
-      username: log.user.username,
+      name: log.user.name,
       email: log.user.email,
       role: log.user.role,
       prodi: log.user.prodi,
