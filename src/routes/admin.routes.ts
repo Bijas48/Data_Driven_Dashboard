@@ -6,7 +6,6 @@ import {
   softDeleteUser,
   restoreUser,
   adminResetPassword,
-  changePassword,
   getAllOperators,
   updateUser,
 } from "../controllers/user.controller";
@@ -37,9 +36,6 @@ router.post(
   requireRole("SUPER_ADMIN"),
   adminResetPassword
 );
-
-// change own password (any authenticated user)
-router.post("/me/change-password", requireAuth, changePassword);
 
 // fetch all operators
 router.get(

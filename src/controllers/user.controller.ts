@@ -166,49 +166,6 @@ export const adminResetPassword = async (req: AuthRequest, res: Response) => {
 };
 
 /**
- * Change own password (all users)
- */
-const changePasswordSchema = z.object({
-  oldPassword: z.string().min(1),
-  newPassword: z.string().min(6),
-});
-
-export const changePassword = async (req: AuthRequest, res: Response) => {
-  try {
-    const userId = req.user!.userId;
-
-    const { oldPassword, newPassword } = changePasswordSchema.parse(req.body);
-
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      logger.warn({ userId }, "User not found when changing password");
-      return fail(res, new Error("User not found"), 404);
-    }
-
-    const match = await bcrypt.compare(oldPassword, user.password);
-    if (!match) {
-      logger.warn({ userId }, "Incorrect old password");
-      return fail(res, new Error("Old password incorrect"), 403);
-    }
-    const hashed = await bcrypt.hash(newPassword, 10);
-
-    await prisma.user.update({
-      where: { id: userId },
-      data: { password: hashed },
-    });
-
-    await audit(userId, "CHANGE_PASSWORD", "User", String(userId), null, {
-      by: userId,
-    });
-
-    logger.info({ userId }, "User changed password successfully");
-    return ok(res, "Password changed successfully", { id: userId });
-  } catch (err) {
-    return fail(res, err, 400);
-  }
-};
-
-/**
  * ADMIN / SUPER_ADMIN - fetch all OPERATOR users
  */
 export const getAllOperators = async (req: AuthRequest, res: Response) => {
