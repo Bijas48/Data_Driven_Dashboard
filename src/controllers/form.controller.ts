@@ -89,14 +89,33 @@ export const createForm = async (req: AuthRequest, res: Response) => {
 // get all forms
 export const getForms = async (req: AuthRequest, res: Response) => {
   try {
-    const forms = await prisma.form.findMany({
-      where: { deletedAt: null },
-      include: { fields: true, targets: true },
-      orderBy: { createdAt: "asc" },
-    });
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
 
-    logger.debug({ count: forms.length }, "Fetched active forms");
-    return ok(res, "Forms fetched successfully", forms);
+    const [forms, total] = await Promise.all([
+      prisma.form.findMany({
+        where: { deletedAt: null },
+        include: { fields: true, targets: true },
+        orderBy: { createdAt: "asc" },
+        skip,
+        take: limit,
+      }),
+      prisma.form.count({
+        where: { deletedAt: null },
+      }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    logger.debug(
+      { count: forms.length, page, totalPages },
+      "Fetched paginated forms"
+    );
+    return ok(res, "Forms fetched successfully", {
+      items: forms,
+      meta: { page, limit, total, totalPages },
+    });
   } catch (err) {
     logger.error({ userId: req.user!.userId, err }, "Failed to fetch forms");
     return fail(res, err, 500);

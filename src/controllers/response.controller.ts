@@ -36,6 +36,10 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
     const role = req.user!.role;
     const { year, triwulan } = req.query;
 
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
     const form = await prisma.form.findUnique({
       where: { id: formId, deletedAt: null },
       include: {
@@ -45,10 +49,6 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
     });
 
     if (!form) {
-      logger.warn(
-        { userId: req.user!.userId, formId },
-        "Form not found for fetching responses"
-      );
       return fail(res, new Error("Form not found"), 404);
     }
 
@@ -63,17 +63,22 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
       };
     }
 
-    // ambil semua response untuk form ini
-    const responses = await prisma.response.findMany({
-      where: whereCondition,
-      include: {
-        form: { select: { id: true, title: true, fields: true } },
-        submittedBy: { select: { id: true, email: true } },
-        reviewedBy: { select: { id: true, email: true } },
-        period: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    // ambil response + total count
+    const [responses, total] = await prisma.$transaction([
+      prisma.response.findMany({
+        where: whereCondition,
+        include: {
+          form: { select: { id: true, title: true, fields: true } },
+          submittedBy: { select: { id: true, email: true, name: true } },
+          reviewedBy: { select: { id: true, email: true, name: true } },
+          period: true,
+        },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      prisma.response.count({ where: whereCondition }),
+    ]);
 
     // filter hanya latest revision
     const latestResponses = responses.filter((resp) => {
@@ -82,14 +87,17 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
       );
     });
 
-    logger.debug(
-      { userId: req.user!.userId, formId, count: latestResponses.length },
-      "Fetched latest responses for form"
-    );
+    const totalPages = Math.ceil(total / limit);
 
     return ok(res, "Latest responses fetched successfully", {
       form,
-      responses: latestResponses,
+      items: latestResponses,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
     });
   } catch (err) {
     logger.error(

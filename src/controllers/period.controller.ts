@@ -5,20 +5,34 @@ import { logger } from "../utils/logger";
 
 import { AuthRequest } from "../middleware/auth.middleware";
 import { audit } from "../services/audit.service";
-// === ADMIN ===
 
 // List semua periode (dengan filter optional)
 export async function listPeriods(req: AuthRequest, res: Response) {
   try {
-    const periods = await prisma.period.findMany({
-      orderBy: [{ year: "desc" }, { triwulan: "asc" }],
-    });
+    const page = parseInt((req.query.page as string) || "1", 10);
+    const limit = parseInt((req.query.limit as string) || "10", 10);
+    const skip = (page - 1) * limit;
+
+    const [periods, total] = await Promise.all([
+      prisma.period.findMany({
+        skip,
+        take: limit,
+        orderBy: [{ year: "desc" }, { triwulan: "asc" }],
+      }),
+      prisma.period.count(),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
 
     logger.debug(
-      { userId: req.user!.userId, count: periods.length },
-      "Fetched all periods successfully"
+      { userId: req.user!.userId, count: periods.length, page, limit },
+      "Fetched paginated periods successfully"
     );
-    return ok(res, "Periods fetched successfully", periods);
+
+    return ok(res, "Periods fetched successfully", {
+      items: periods,
+      meta: { page, limit, total, totalPages },
+    });
   } catch (err) {
     logger.error({ userId: req.user!.userId, err }, "Failed to fetch periods");
     return fail(res, err, 500);
