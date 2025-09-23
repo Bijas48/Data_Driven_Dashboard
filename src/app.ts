@@ -22,6 +22,8 @@ import auditRoutes from "./routes/audit.routes";
 import chartRoutes from "./routes/chart.routes";
 import dashboardRoutes from "./routes/dashboard.routes";
 import profileRoutes from "./routes/profile.routes";
+import prodiRoutes from "./routes/prodi.routes";
+import exportRoutes from "./routes/export.routes";
 
 import { httpLogger } from "./middleware/logger.middleware";
 import prisma from "./prisma/client";
@@ -124,6 +126,8 @@ app.use("/api/v1/audit", auditRoutes);
 app.use("/api/v1/chart", chartRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/profile", profileRoutes);
+app.use("/api/v1/prodis", prodiRoutes);
+app.use("/api/v1/export", exportRoutes);
 
 // LIVENESS: cek apakah service masih hidup (minimal query DB)
 app.get("/healthz", async (req, res) => {

@@ -17,7 +17,6 @@ router.post("/", requireAuth, requireRole("SUPER_ADMIN"), createPeriod);
 router.put("/:id", requireAuth, requireRole("SUPER_ADMIN"), updatePeriod);
 router.delete("/:id", requireAuth, requireRole("SUPER_ADMIN"), deletePeriod);
 
-// === OPERATOR Route ===
 router.get("/active", requireAuth, listActivePeriods);
 
 export default router;

@@ -34,28 +34,38 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
     const formId = Number(req.params.formId);
     const userId = req.user!.userId;
     const role = req.user!.role;
-    const { year, triwulan } = req.query;
 
     const page = Number(req.query.page) || 1;
     const limit = Number(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
+    const sortBy = String(req.query.sortBy || "createdAt");
+    const sortOrder = String(req.query.sortOrder || "desc") as "asc" | "desc";
+
+    const { year, triwulan, search } = req.query;
+    const prodis = req.query.prodis;
+    const statuses = req.query.statuses;
+
+    const periods =
+      (req.query.periods as string)?.split(",").map((p) => p.trim()) || [];
+
+    const allowedSortFields = ["createdAt", "prodi", "status", "period"];
+    const orderByField = allowedSortFields.includes(sortBy)
+      ? sortBy
+      : "createdAt";
+
     const form = await prisma.form.findUnique({
       where: { id: formId, deletedAt: null },
-      include: {
-        fields: true,
-        targets: true,
-      },
+      include: { fields: true, targets: true },
     });
-
-    if (!form) {
-      return fail(res, new Error("Form not found"), 404);
-    }
+    if (!form) return fail(res, new Error("Form not found"), 404);
 
     const whereCondition: any = { formId, deletedAt: null };
+
     if (role === "OPERATOR") {
       whereCondition.submittedById = userId;
     }
+
     if (year && triwulan) {
       whereCondition.period = {
         year: Number(year),
@@ -63,7 +73,69 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
       };
     }
 
-    // ambil response + total count
+    if (prodis) {
+      const prodiArr = Array.isArray(prodis)
+        ? prodis
+        : String(prodis).split(",");
+      whereCondition.prodi = { in: prodiArr };
+    }
+
+    let periodIds: number[] = [];
+    if (periods.length > 0) {
+      const foundPeriods = await prisma.period.findMany({
+        where: {
+          OR: periods.map((p) => {
+            const [yearStr, triwulan] = p.split("-").map((s) => s.trim());
+            return {
+              year: Number(yearStr),
+              triwulan: triwulan as any,
+            };
+          }),
+        },
+      });
+
+      periodIds = foundPeriods.map((p) => p.id);
+    }
+
+    if (periodIds.length > 0) {
+      whereCondition.periodId = { in: periodIds };
+    }
+
+    if (statuses) {
+      const statusArr = Array.isArray(statuses)
+        ? statuses
+        : String(statuses).split(",");
+      whereCondition.status = { in: statusArr };
+    }
+
+    if (search) {
+      whereCondition.OR = [
+        {
+          submittedBy: {
+            name: { contains: String(search), mode: "insensitive" },
+          },
+        },
+        {
+          submittedBy: {
+            email: { contains: String(search), mode: "insensitive" },
+          },
+        },
+        { form: { title: { contains: String(search), mode: "insensitive" } } },
+        { data: { contains: search } },
+      ];
+    }
+
+    let orderBy: any;
+    if (orderByField === "period") {
+      orderBy = [
+        { period: { year: sortOrder } },
+        { period: { triwulan: sortOrder } },
+        { createdAt: "desc" },
+      ];
+    } else {
+      orderBy = [{ [orderByField]: sortOrder }, { createdAt: "desc" }];
+    }
+
     const [responses, total] = await prisma.$transaction([
       prisma.response.findMany({
         where: whereCondition,
@@ -73,31 +145,26 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
           reviewedBy: { select: { id: true, email: true, name: true } },
           period: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy,
         skip,
         take: limit,
       }),
       prisma.response.count({ where: whereCondition }),
     ]);
 
-    // filter hanya latest revision
-    const latestResponses = responses.filter((resp) => {
-      return !responses.some(
-        (other) => other.revisionOfId === resp.id && other.deletedAt === null
-      );
-    });
+    const latestResponses = responses.filter(
+      (resp) =>
+        !responses.some(
+          (other) => other.revisionOfId === resp.id && other.deletedAt === null
+        )
+    );
 
     const totalPages = Math.ceil(total / limit);
 
     return ok(res, "Latest responses fetched successfully", {
       form,
       items: latestResponses,
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages,
-      },
+      meta: { page, limit, total, totalPages },
     });
   } catch (err) {
     logger.error(
