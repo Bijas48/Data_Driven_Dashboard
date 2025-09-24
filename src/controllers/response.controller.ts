@@ -10,6 +10,7 @@ import { z } from "zod";
 import { ok, fail } from "../utils/response";
 import { logger } from "../utils/logger";
 import eventBus from "../utils/eventBus";
+import { Prisma } from "../../generated/prisma";
 
 type RecursiveResponse = {
   id: number;
@@ -108,23 +109,6 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
       whereCondition.status = { in: statusArr };
     }
 
-    if (search) {
-      whereCondition.OR = [
-        {
-          submittedBy: {
-            name: { contains: String(search), mode: "insensitive" },
-          },
-        },
-        {
-          submittedBy: {
-            email: { contains: String(search), mode: "insensitive" },
-          },
-        },
-        { form: { title: { contains: String(search), mode: "insensitive" } } },
-        { data: { contains: search } },
-      ];
-    }
-
     let orderBy: any;
     if (orderByField === "period") {
       orderBy = [
@@ -136,21 +120,70 @@ export const getResponsesByForm = async (req: AuthRequest, res: Response) => {
       orderBy = [{ [orderByField]: sortOrder }, { createdAt: "desc" }];
     }
 
-    const [responses, total] = await prisma.$transaction([
-      prisma.response.findMany({
-        where: whereCondition,
-        include: {
-          form: { select: { id: true, title: true, fields: true } },
-          submittedBy: { select: { id: true, email: true, name: true } },
-          reviewedBy: { select: { id: true, email: true, name: true } },
-          period: true,
-        },
-        orderBy,
-        skip,
-        take: limit,
-      }),
-      prisma.response.count({ where: whereCondition }),
-    ]);
+    let responses;
+    let total;
+
+    if (search) {
+      const searchTerm = `%${String(search)}%`;
+
+      const baseSql = Prisma.sql`
+        FROM "Response" r
+        LEFT JOIN "User" u ON r."submittedById" = u.id
+        LEFT JOIN "Form" f ON r."formId" = f.id
+        WHERE r."formId" = ${formId}
+          AND r."deletedAt" IS NULL
+          ${
+            whereCondition.status
+              ? Prisma.sql`AND r.status = ANY(${whereCondition.status.in})`
+              : Prisma.empty
+          }
+          ${
+            whereCondition.periodId
+              ? Prisma.sql`AND r."periodId" = ANY(${whereCondition.periodId.in})`
+              : Prisma.empty
+          }
+          ${
+            whereCondition.prodi
+              ? Prisma.sql`AND r.prodi = ANY(${whereCondition.prodi.in})`
+              : Prisma.empty
+          }
+          AND (
+            u.name ILIKE ${searchTerm}
+            OR u.email ILIKE ${searchTerm}
+            OR f.title ILIKE ${searchTerm}
+            OR r.data::text ILIKE ${searchTerm}
+          )
+      `;
+
+      responses = await prisma.$queryRaw<any[]>`
+        SELECT r.*, u.name as "submittedByName", u.email as "submittedByEmail"
+        ${baseSql}
+        ORDER BY r."createdAt" DESC
+        LIMIT ${limit} OFFSET ${skip}
+      `;
+
+      const countRes = await prisma.$queryRaw<{ count: number }[]>`
+        SELECT COUNT(*)::int as count
+        ${baseSql}
+      `;
+      total = countRes[0]?.count ?? 0;
+    } else {
+      [responses, total] = await prisma.$transaction([
+        prisma.response.findMany({
+          where: whereCondition,
+          include: {
+            form: { select: { id: true, title: true, fields: true } },
+            submittedBy: { select: { id: true, email: true, name: true } },
+            reviewedBy: { select: { id: true, email: true, name: true } },
+            period: true,
+          },
+          orderBy,
+          skip,
+          take: limit,
+        }),
+        prisma.response.count({ where: whereCondition }),
+      ]);
+    }
 
     const latestResponses = responses.filter(
       (resp) =>

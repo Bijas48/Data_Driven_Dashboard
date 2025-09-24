@@ -47,6 +47,13 @@ enum TargetType {
   QUALITATIVE
 }
 
+enum AggregationType {
+  COUNT
+  SUM
+  TARGET_MATCH
+  RATIO
+}
+
 model User {
   id       Int          @id @default(autoincrement())
   email    String       @unique
@@ -75,6 +82,9 @@ model Form {
 
   denominator Float?
 
+  aggregation  AggregationType @default(COUNT)
+  isCumulative Boolean         @default(false)
+
   chart ChartConfig[]
 
   createdAt DateTime  @default(now())
@@ -88,8 +98,10 @@ model Field {
   form     Form      @relation(fields: [formId], references: [id])
   label    String
   type     FieldType
-  options  Json?
+  options  Json?     @db.JsonB
   required Boolean   @default(false)
+
+  isMetric Boolean @default(false)
 
   target Target[]
 }
@@ -122,7 +134,7 @@ model Response {
   submittedBy   User         @relation("SubmittedResponses", fields: [submittedById], references: [id])
   prodi         ProgramStudi
 
-  data   Json
+  data   Json         @db.JsonB
   status StatusReview @default(SUBMITTED)
 
   reviewedById Int?

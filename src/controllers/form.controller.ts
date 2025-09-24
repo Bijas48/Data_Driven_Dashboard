@@ -21,6 +21,8 @@ export const createForm = async (req: AuthRequest, res: Response) => {
           title: parsed.title,
           isActive: parsed.isActive ?? true,
           denominator: parsed.denominator ?? null,
+          aggregation: parsed.aggregation ?? "COUNT",
+          isCumulative: parsed.isCumulative ?? false,
         },
       });
 
@@ -34,6 +36,7 @@ export const createForm = async (req: AuthRequest, res: Response) => {
               type: field.type as FieldType,
               options: field.options ?? null,
               required: field.required ?? false,
+              isMetric: field.isMetric ?? false,
             },
           })
         )
@@ -153,47 +156,70 @@ export const updateForm = async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const parsed = updateFormSchema.parse(req.body);
 
-    // Hapus semua fields & targets lama lalu buat ulang (supaya mapping tetap valid)
     const form = await prisma.$transaction(async (prisma) => {
-      await prisma.field.deleteMany({ where: { formId: Number(id) } });
-      await prisma.target.deleteMany({ where: { formId: Number(id) } });
-
       const updatedForm = await prisma.form.update({
         where: { id: Number(id) },
         data: {
           title: parsed.title,
           isActive: parsed.isActive,
           denominator: parsed.denominator,
+          aggregation: parsed.aggregation ?? "COUNT",
+          isCumulative: parsed.isCumulative ?? false,
         },
       });
 
-      const fields = await Promise.all(
-        (parsed.fields ?? []).map((field) =>
-          prisma.field.create({
-            data: {
-              formId: updatedForm.id,
-              label: field.label,
-              type: field.type as FieldType,
-              options: field.options ?? null,
-              required: field.required ?? false,
-            },
-          })
-        )
-      );
+      if (parsed.fields !== undefined) {
+        const existingFields = await prisma.field.findMany({
+          where: { formId: updatedForm.id },
+        });
 
-      const fieldIdMap = fields.map((f, index) => ({
-        index,
-        id: f.id,
-      }));
+        const incoming = parsed.fields;
 
+        for (const f of incoming) {
+          if ((f as any).id) {
+            await prisma.field.update({
+              where: { id: (f as any).id },
+              data: {
+                label: f.label,
+                type: f.type as FieldType,
+                options: f.options ?? null,
+                required: f.required ?? false,
+                isMetric: f.isMetric ?? false,
+              },
+            });
+          } else {
+            await prisma.field.create({
+              data: {
+                formId: updatedForm.id,
+                label: f.label,
+                type: f.type as FieldType,
+                options: f.options ?? null,
+                required: f.required ?? false,
+                isMetric: f.isMetric ?? false,
+              },
+            });
+          }
+        }
+
+        const incomingIds = incoming
+          .map((f) => (f as any).id)
+          .filter((id) => id !== undefined);
+
+        await prisma.field.deleteMany({
+          where: {
+            formId: updatedForm.id,
+            id: { notIn: incomingIds },
+          },
+        });
+      }
+
+      await prisma.target.deleteMany({ where: { formId: updatedForm.id } });
       if (parsed.targets && parsed.targets.length > 0) {
         await prisma.target.createMany({
           data: parsed.targets.map((t) => ({
             formId: updatedForm.id,
             fieldId:
-              t.type === "QUALITATIVE" && t.fieldId != null
-                ? fieldIdMap.find((m) => m.index === t.fieldId)?.id ?? null
-                : null,
+              t.type === "QUALITATIVE" && t.fieldId != null ? t.fieldId : null,
             valueNumber: t.type === "NUMERIC" ? t.valueNumber : null,
             valueString: t.type === "QUALITATIVE" ? t.valueString : null,
             satuan: t.satuan ?? null,

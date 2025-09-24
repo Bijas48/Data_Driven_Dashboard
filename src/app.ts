@@ -28,6 +28,8 @@ import exportRoutes from "./routes/export.routes";
 import { httpLogger } from "./middleware/logger.middleware";
 import prisma from "./prisma/client";
 
+import "./subscribers/dashboard.subscriber";
+
 dotenv.config();
 
 const app = express();

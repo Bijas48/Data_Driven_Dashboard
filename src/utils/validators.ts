@@ -40,10 +40,12 @@ export const targetSchema = z
   );
 
 export const fieldSchema = z.object({
+  id: z.number().optional(),
   label: z.string(),
   type: z.string(),
   options: z.any().optional(),
   required: z.boolean().optional(),
+  isMetric: z.boolean().optional().default(false),
 });
 
 export const baseFormSchema = z.object({
@@ -52,6 +54,11 @@ export const baseFormSchema = z.object({
   denominator: z.coerce.number().nullable().optional(),
   fields: z.array(fieldSchema),
   targets: z.array(targetSchema).optional(),
+  aggregation: z
+    .enum(["COUNT", "SUM", "TARGET_MATCH", "RATIO"])
+    .optional()
+    .default("COUNT"),
+  isCumulative: z.boolean().optional().default(false),
 });
 
 // untuk create
