@@ -1,4 +1,4 @@
-@TOKEN_ADMIN = 
+@TOKEN_ADMIN = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsInJvbGUiOiJTVVBFUl9BRE1JTiIsInByb2RpIjoiUFNUSSIsImlhdCI6MTc1ODgxMjM1MCwiZXhwIjoxNzU4ODE1OTUwfQ.I8T2_m3Plmck8ZsE3M42Qk1fhyr4WkPbDUqGO7Xy938
 @TOKEN_OPERATOR =
 
 ### Login SUPER_ADMIN
@@ -6,7 +6,7 @@ POST http://localhost:5000/api/v1/auth/login
 Content-Type: application/json
 
 {
-  "email": "admin@upi.edu",
+  "email": "3161666@upi.edu",
   "password": "admin123"
 }
 
